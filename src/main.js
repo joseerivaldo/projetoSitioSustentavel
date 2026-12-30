@@ -1266,12 +1266,79 @@ resize(); applyMood(); syncUI(); renderPanel();
 // ============================================================================
 // 9. LOOP PRINCIPAL
 // ============================================================================
+// Keyboard navigation state (WASD, Arrows, Q/E/Space/C, Shift)
+const keys = new Set();
+const navFwd = new THREE.Vector3();
+const navRight = new THREE.Vector3();
+const navMove = new THREE.Vector3();
+const navUp = new THREE.Vector3(0, 1, 0);
+const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || el.isContentEditable);
+
+window.addEventListener('keydown', e => {
+  if (isTyping(document.activeElement)) return;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  keys.add(e.code);
+});
+window.addEventListener('keyup', e => keys.delete(e.code));
+window.addEventListener('blur', () => keys.clear());
+
+function applyKeyboardMove(dt) {
+  if (keys.size === 0) return;
+  let f = 0, r = 0, u = 0;
+  if (keys.has('KeyW') || keys.has('ArrowUp')) f += 1;
+  if (keys.has('KeyS') || keys.has('ArrowDown')) f -= 1;
+  if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
+  if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
+  if (keys.has('KeyE') || keys.has('Space')) u += 1;
+  if (keys.has('KeyQ') || keys.has('KeyC')) u -= 1;
+  if (f === 0 && r === 0 && u === 0) return;
+
+  camLerp = null;
+  camera.getWorldDirection(navFwd);
+  navFwd.y = 0;
+  if (navFwd.lengthSq() < 0.0001) navFwd.set(0, 0, -1);
+  else navFwd.normalize();
+  navRight.crossVectors(navFwd, navUp).normalize();
+
+  navMove.set(0, 0, 0);
+  navMove.addScaledVector(navFwd, f);
+  navMove.addScaledVector(navRight, r);
+  if (navMove.lengthSq() > 1) navMove.normalize();
+  navMove.y = u;
+
+  const sprint = (keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 2.2 : 1.0;
+  const speed = 7.5 * sprint * dt;
+  const dx = navMove.x * speed;
+  const dy = navMove.y * speed;
+  const dz = navMove.z * speed;
+
+  // Move both camera and OrbitControls target keeping relative look direction
+  const newTargetX = THREE.MathUtils.clamp(controls.target.x + dx, -32, 32);
+  const newTargetZ = THREE.MathUtils.clamp(controls.target.z + dz, -32, 32);
+  const appliedX = newTargetX - controls.target.x;
+  const appliedZ = newTargetZ - controls.target.z;
+
+  const minY = groundY(camera.position.x + appliedX, camera.position.z + appliedZ) + 0.65;
+  const newCamY = THREE.MathUtils.clamp(camera.position.y + dy, minY, 48);
+  const appliedY = newCamY - camera.position.y;
+
+  camera.position.x = THREE.MathUtils.clamp(camera.position.x + appliedX, -42, 42);
+  camera.position.y = newCamY;
+  camera.position.z = THREE.MathUtils.clamp(camera.position.z + appliedZ, -42, 42);
+
+  controls.target.x = newTargetX;
+  controls.target.y = THREE.MathUtils.clamp(controls.target.y + appliedY, 0, 30);
+  controls.target.z = newTargetZ;
+}
+
 const projV = new THREE.Vector3();
 let last = performance.now();
 
 function animate(now) {
   const dt = Math.min((now - last) * 0.001, 0.05); last = now;
   const t = now * 0.001, wind = MOODS[state.mood].wind;
+
+  applyKeyboardMove(dt);
 
   if (camLerp) {
     const k = 1 - Math.exp(-dt * 5.2);
