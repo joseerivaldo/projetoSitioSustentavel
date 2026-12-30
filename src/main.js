@@ -1266,7 +1266,7 @@ resize(); applyMood(); syncUI(); renderPanel();
 // ============================================================================
 // 9. LOOP PRINCIPAL
 // ============================================================================
-// Keyboard navigation state (WASD, Arrows, Q/E/Space/C, Shift)
+// Keyboard navigation state (WASD, Arrows, Q/E/Space/ControlLeft/C, Shift)
 const keys = new Set();
 const navFwd = new THREE.Vector3();
 const navRight = new THREE.Vector3();
@@ -1276,7 +1276,8 @@ const isTyping = (el) => el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAR
 
 window.addEventListener('keydown', e => {
   if (isTyping(document.activeElement)) return;
-  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ControlLeft'].includes(e.code)) e.preventDefault();
+  if (e.ctrlKey && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'KeyC'].includes(e.code)) e.preventDefault();
   keys.add(e.code);
 });
 window.addEventListener('keyup', e => keys.delete(e.code));
@@ -1290,7 +1291,7 @@ function applyKeyboardMove(dt) {
   if (keys.has('KeyD') || keys.has('ArrowRight')) r += 1;
   if (keys.has('KeyA') || keys.has('ArrowLeft')) r -= 1;
   if (keys.has('KeyE') || keys.has('Space')) u += 1;
-  if (keys.has('KeyQ') || keys.has('KeyC')) u -= 1;
+  if (keys.has('KeyQ') || keys.has('KeyC') || keys.has('ControlLeft')) u -= 1;
   if (f === 0 && r === 0 && u === 0) return;
 
   camLerp = null;
