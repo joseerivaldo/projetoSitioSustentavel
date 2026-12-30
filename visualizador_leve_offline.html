@@ -1,0 +1,1415 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Quintal Autossustentável 3D — Acará, Pará (500 m²)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    width: 100%; height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    font-size: 13px;
+    background: var(--background, #0f1713);
+    color: var(--foreground, #eef2f0);
+    user-select: none; -webkit-user-select: none;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; overflow: hidden; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 8px 12px;
+    background: var(--card, #16201b);
+    border-bottom: 1px solid var(--border, rgba(255,255,255,0.14));
+    z-index: 40; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .badge3d {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: rgba(16,185,129,0.2); border: 1px solid rgba(16,185,129,0.45);
+    color: #34d399; font-weight: 700; font-size: 12px;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .brand h1 { margin: 0; font-size: 13.5px; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .brand p { margin: 2px 0 0; font-size: 11px; color: var(--muted-foreground, #9eb0a6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .controls { display: flex; align-items: center; gap: 6px; overflow-x: auto; max-width: 100%; padding-bottom: 2px; }
+  .seg {
+    display: flex; align-items: center; padding: 2px; border-radius: 8px;
+    background: var(--background, #0f1713);
+    border: 1px solid var(--border, rgba(255,255,255,0.14));
+    flex-shrink: 0;
+  }
+  .btn-seg {
+    border: 0; background: transparent; padding: 4px 8px; border-radius: 6px;
+    font-size: 11.5px; font-weight: 500; color: var(--muted-foreground, #9eb0a6);
+    white-space: nowrap; transition: background 0.15s, color 0.15s;
+  }
+  .btn-seg.active-green { background: #059669; color: #fff; }
+  .btn-seg.active-blue { background: #0284c7; color: #fff; }
+  .btn-pill {
+    padding: 5px 9px; border-radius: 8px; font-size: 11.5px; font-weight: 500;
+    background: var(--background, #0f1713);
+    border: 1px solid var(--border, rgba(255,255,255,0.14));
+    color: var(--foreground, #eef2f0);
+    white-space: nowrap; flex-shrink: 0; transition: background 0.15s, border-color 0.15s;
+  }
+  .btn-pill:hover { border-color: rgba(255,255,255,0.3); }
+  .btn-pill.on-blue { background: #0284c7; border-color: #38bdf8; color: #fff; }
+  .btn-pill.on-green { background: #059669; border-color: #34d399; color: #fff; }
+  .btn-pill.on-amber { background: #b45309; border-color: #f59e0b; color: #fff; }
+  .workspace { position: relative; flex: 1; min-height: 0; display: flex; overflow: hidden; }
+  .viewport { position: relative; flex: 1; min-width: 0; height: 100%; overflow: hidden; background: #b9dcf2; }
+  canvas.view3d {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    display: block; touch-action: none; cursor: grab;
+  }
+  canvas.view3d:active { cursor: grabbing; }
+  #labelsLayer { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 10; }
+  .label-3d {
+    position: absolute; transform: translate(-50%, -100%);
+    pointer-events: auto; white-space: nowrap;
+    padding: 3px 8px; border-radius: 999px;
+    font-size: 11px; font-weight: 600;
+    background: rgba(15, 22, 18, 0.84);
+    color: #f8fafc; border: 1.5px solid #2d8a4e;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    transition: opacity 0.18s;
+  }
+  .label-3d:hover { transform: translate(-50%, -108%) scale(1.05); z-index: 30; }
+  .label-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+  .compass-box {
+    position: absolute; top: 10px; left: 10px; z-index: 20; pointer-events: none;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 7px 8px; border-radius: 12px;
+    background: rgba(20, 28, 24, 0.84);
+    border: 1px solid rgba(255,255,255,0.16); color: #f1f5f9;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  .compass-rose { position: relative; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; }
+  .compass-n { position: absolute; top: -2px; font-size: 10px; font-weight: 800; color: #f87171; }
+  .compass-sub { font-size: 10px; color: #cbd5e1; }
+  .water-legend {
+    position: absolute; top: 10px; right: 10px; z-index: 20;
+    padding: 8px 10px; border-radius: 10px; font-size: 11px; line-height: 1.45;
+    background: rgba(20, 28, 24, 0.88); color: #f1f5f9;
+    border: 1px solid rgba(255,255,255,0.16);
+    box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  }
+  .water-legend.hidden { display: none; }
+  .wl-line { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  .cam-bar {
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 20;
+    max-width: calc(100% - 20px); overflow-x: auto;
+    display: flex; align-items: center; gap: 3px; padding: 4px;
+    border-radius: 14px;
+    background: rgba(20, 28, 24, 0.88);
+    border: 1px solid rgba(255,255,255,0.18);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
+  }
+  .cam-btn {
+    border: 0; background: transparent; color: #e2e8f0;
+    padding: 6px 10px; border-radius: 10px; font-size: 11.5px; font-weight: 500;
+    white-space: nowrap; transition: background 0.15s;
+  }
+  .cam-btn:hover { background: rgba(255,255,255,0.12); color: #fff; }
+  aside#infoPanel {
+    width: 310px; max-width: 90vw; flex-shrink: 0;
+    background: var(--card, #16201b);
+    border-left: 1px solid var(--border, rgba(255,255,255,0.14));
+    display: flex; flex-direction: column; height: 100%; z-index: 30;
+  }
+  aside#infoPanel.closed { display: none; }
+  @media (max-width: 767px) {
+    aside#infoPanel { position: absolute; right: 0; top: 0; bottom: 0; box-shadow: -8px 0 28px rgba(0,0,0,0.45); }
+    .brand p { display: none; }
+  }
+  .panel-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 14px; border-bottom: 1px solid var(--border, rgba(255,255,255,0.14));
+  }
+  .panel-head small { display: block; font-size: 10.5px; color: var(--muted-foreground, #9eb0a6); }
+  .panel-head strong { font-size: 13px; }
+  .panel-close {
+    padding: 4px 9px; border-radius: 7px; font-size: 11px;
+    background: var(--background, #0f1713);
+    border: 1px solid var(--border, rgba(255,255,255,0.14));
+  }
+  .panel-body { flex: 1; overflow-y: auto; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; font-size: 12px; line-height: 1.48; }
+  .stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .stat-card {
+    padding: 8px 9px; border-radius: 8px;
+    background: var(--background, #0f1713);
+    border: 1px solid var(--border, rgba(255,255,255,0.12));
+  }
+  .stat-card span { display: block; font-size: 10.5px; color: var(--muted-foreground, #9eb0a6); }
+  .stat-card b { font-size: 13px; }
+  .sec-list { display: flex; flex-direction: column; gap: 4px; }
+  .sec-btn {
+    width: 100%; display: flex; align-items: center; justify-content: space-between;
+    padding: 6px 9px; border-radius: 8px; text-align: left; font-size: 11.5px;
+    background: var(--background, #0f1713);
+    border: 1px solid var(--border, rgba(255,255,255,0.1));
+  }
+  .sec-btn:hover { border-color: rgba(16,185,129,0.55); }
+  .alert-box { padding: 8px 10px; border-radius: 8px; font-size: 11.5px; border: 1px solid; }
+  .alert-amber { background: rgba(245,158,11,0.12); border-color: rgba(245,158,11,0.4); }
+  .alert-green { background: rgba(16,185,129,0.12); border-color: rgba(16,185,129,0.4); }
+  .err-banner {
+    display: none; position: absolute; bottom: 58px; left: 50%; transform: translateX(-50%);
+    z-index: 60; padding: 8px 14px; border-radius: 10px;
+    background: #7f1d1d; color: #fee2e2; border: 1px solid #ef4444;
+    font-size: 12px; max-width: 90%;
+  }
+  ul.clean { margin: 4px 0 0; padding-left: 16px; color: var(--muted-foreground, #b8c7be); }
+  ul.clean li { margin-bottom: 3px; }
+  .back-link { border: 0; background: transparent; color: #34d399; padding: 0; text-align: left; font-weight: 600; font-size: 11.5px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <div class="brand">
+      <div class="badge3d">3D</div>
+      <div style="min-width:0">
+        <h1>Quintal Autossustentável — Acará, PA</h1>
+        <p>20 × 25 m (500 m²) · Arraste p/ girar · Scroll p/ zoom · Clique nos setores</p>
+      </div>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Fase de implantação">
+        <button data-phase="1" class="btn-seg phase-btn">Fase 1</button>
+        <button data-phase="2" class="btn-seg phase-btn">Fase 2</button>
+        <button data-phase="3" class="btn-seg phase-btn">Fase 3</button>
+      </div>
+      <div class="seg" role="group" aria-label="Clima e luz">
+        <button data-mood="morning" class="btn-seg mood-btn">Manhã</button>
+        <button data-mood="sunset" class="btn-seg mood-btn">Tarde</button>
+        <button data-mood="rain" class="btn-seg mood-btn">Chuva</button>
+      </div>
+      <button id="toggleWater" class="btn-pill">Água</button>
+      <button id="toggleLabels" class="btn-pill">Rótulos</button>
+      <button id="toggleEngine" class="btn-pill" title="Alternar motor 3D">Motor: ...</button>
+      <button id="togglePanel" class="btn-pill">Info</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <div class="viewport" id="viewport">
+      <canvas id="canvasGL" class="view3d"></canvas>
+      <canvas id="canvas2D" class="view3d" style="display:none"></canvas>
+      <div id="labelsLayer"></div>
+
+      <div class="compass-box">
+        <div id="compassRose" class="compass-rose">
+          <svg viewBox="0 0 40 40" width="38" height="38">
+            <circle cx="20" cy="20" r="17" fill="none" stroke="rgba(255,255,255,0.28)" stroke-width="1.5"/>
+            <polygon points="20,5 24,20 20,17 16,20" fill="#ef4444"/>
+            <polygon points="20,35 24,20 20,23 16,20" fill="rgba(255,255,255,0.4)"/>
+          </svg>
+          <span class="compass-n">N</span>
+        </div>
+        <span id="phaseBadge" class="compass-sub">Fase 3</span>
+      </div>
+
+      <div id="waterLegend" class="water-legend hidden">
+        <div style="font-weight:700;margin-bottom:3px">Rede Hidráulica</div>
+        <div><span class="wl-line" style="background:#0ea5e9"></span>Água limpa (poço → consumo)</div>
+        <div><span class="wl-line" style="background:#10b981"></span>Drenagem (tanque → pomar)</div>
+        <div style="color:#cbd5e1;margin-top:2px">Declive: SO alto → NE baixo</div>
+      </div>
+
+      <nav class="cam-bar" aria-label="Ângulos de câmera">
+        <button data-cam="overview" class="cam-btn">Geral 3D</button>
+        <button data-cam="top" class="cam-btn">Planta 90°</button>
+        <button data-cam="horta" class="cam-btn">Horta</button>
+        <button data-cam="pomar" class="cam-btn">Pomar</button>
+        <button data-cam="aves" class="cam-btn">Galinhas &amp; Codornas</button>
+        <button data-cam="peixes" class="cam-btn">Peixes</button>
+        <button data-cam="abelhas" class="cam-btn">Meliponário</button>
+        <button data-cam="apoio" class="cam-btn">Poço &amp; Composto</button>
+      </nav>
+
+      <div id="errBanner" class="err-banner"></div>
+    </div>
+
+    <aside id="infoPanel">
+      <div class="panel-head">
+        <div>
+          <small>Inspetor do Projeto</small>
+          <strong id="panelTitle">Visão Geral — 500 m²</strong>
+        </div>
+        <button id="closePanel" class="panel-close">Fechar</button>
+      </div>
+      <div id="panelBody" class="panel-body"></div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const errBanner = document.getElementById('errBanner');
+  function showErr(msg) {
+    errBanner.textContent = msg;
+    errBanner.style.display = 'block';
+  }
+  window.addEventListener('error', (e) => showErr('Aviso: ' + (e.message || 'erro inesperado')));
+
+  // =========================================================================
+  // 1. DADOS TÉCNICOS DOS 11 SETORES (20 × 25 m = 500 m², ACARÁ - PA)
+  // =========================================================================
+  const SECTORS = [
+    {
+      id: 1, name: 'Pomar Agroflorestal', short: 'Pomar', area: '150 m²', dims: '15,0 × 10,0 m', phase: 1, color: '#2d8a4e',
+      bounds: { x0: -10, x1: 5, z0: -12.5, z1: -2.5 }, labelPos: [-2.5, 4.3, -7.8],
+      cam: { target: [-2.5, 1.4, -7.5], yaw: 0.42, pitch: 0.48, dist: 16.5 },
+      summary: 'SAF compacta em 4 estratos verticais posicionada ao Norte/NO para não sombrear a horta nem a mandioca.',
+      items: [
+        'Alto: 1 coco-anão, 1 abacate enxertado, 1 taperebá, 2 pupunhas sem espinho, 2 touceiras açaí BRS Pará',
+        'Médio: 4 touceiras banana, 2 cupuaçus BRS Carimbó, 3 mamoeiros, 1 goiabeira',
+        'Baixo: 3 cacaus clonais, 2 aceroleiras, 1 limoeiro',
+        'Rasteiras: 25–30 abacaxis pérola + maracujás + cobertura morta'
+      ],
+      production: '~220 a 380 kg/ano de frutas (a partir do ano 2–3).',
+      alert: 'Podar 2×/ano (maio e novembro) para abrir luz; biomassa vira cobertura morta.'
+    },
+    {
+      id: 2, name: 'Viveiro de Peixes', short: 'Peixes', area: '25 m²', dims: '5,0 × 5,0 m (tanque 4,5 × 3,5 m)', phase: 2, color: '#2c8fa8',
+      bounds: { x0: 5, x1: 10, z0: -12.5, z1: -7.5 }, labelPos: [7.5, 2.3, -10.0],
+      cam: { target: [7.5, 0.6, -10.0], yaw: -0.75, pitch: 0.52, dist: 9.8 },
+      summary: 'Tanque de alvenaria rebocada ou ferrocimento (~20 m³ úteis, 1,25 m de prof.) com tela anti-predadores.',
+      items: [
+        'Espécie: Tambaqui (Colossoma macropomum) — rústico e ideal p/ quintal',
+        'Estocagem: 30 a 40 juvenis (1,5–2 peixes/m³)',
+        'Entrada elevada com queda d’água + drenagem direcionada ao pomar',
+        'Ração flutuante 2×/dia + até 15% frutas do pomar'
+      ],
+      production: '42 a 65 kg de tambaqui por ciclo (8–10 meses).',
+      alert: 'Nunca retornar água do viveiro para o poço.'
+    },
+    {
+      id: 3, name: 'Compostagem e Minhocário', short: 'Composto', area: '12 m²', dims: '4,0 × 3,0 m', phase: 1, color: '#8f653f',
+      bounds: { x0: 6, x1: 10, z0: -6.5, z1: -3.5 }, labelPos: [8.0, 2.5, -5.0],
+      cam: { target: [8.0, 0.9, -5.0], yaw: -1.15, pitch: 0.42, dist: 8.8 },
+      summary: 'Estação coberta contra chuvas fortes com 3 baias de pallet (1 m³ cada) + minhocário de 3 caixas.',
+      items: [
+        'Baia 1: folhas secas, palha e papelão (Carbono)',
+        'Baia 2: mistura ativa 3:1 (seco + esterco + cozinha crua)',
+        'Baia 3: composto curtido (60–90 dias)',
+        'Minhocário: húmus sólido + biofertilizante líquido (1:10)'
+      ],
+      production: 'Converte 100% dos resíduos orgânicos em adubo nobre.',
+      alert: 'PROIBIDO aplicar esterco fresco em hortaliças cruas.'
+    },
+    {
+      id: 4, name: 'Galinheiro e Piquete', short: 'Galinheiro', area: '65 m²', dims: '6,5 × 10,0 m', phase: 1, color: '#b87a3d',
+      bounds: { x0: 3.5, x1: 10, z0: -2.5, z1: 7.5 }, labelPos: [6.8, 3.0, 2.2],
+      cam: { target: [6.8, 1.0, 2.5], yaw: -0.95, pitch: 0.40, dist: 13.8 },
+      summary: 'Abrigo elevado em madeira regional (12 m²) com beirais largos + piquete cercado sombreado (53 m²).',
+      items: [
+        '10 galinhas poedeiras (Embrapa 051, Isa Brown ou caipira)',
+        '4 ninhos, 2,5–3 m poleiros, comedouro/bebedouro suspensos',
+        'Tela galvanizada 1,8 m enterrada 30 cm contra predadores',
+        'Calha + tambor azul de água da chuva (Fase 3)'
+      ],
+      production: '200 a 240 ovos/mês (~6–8 ovos/dia).',
+      alert: 'Acesso totalmente bloqueado à horta e mudas.'
+    },
+    {
+      id: 5, name: 'Criação de Codornas', short: 'Codornas', area: '8 m²', dims: '4,0 × 2,0 m', phase: 2, color: '#c46b72',
+      bounds: { x0: 6, x1: 10, z0: 9.5, z1: 11.5 }, labelPos: [8.0, 2.5, 10.5],
+      cam: { target: [8.0, 1.0, 10.5], yaw: -0.55, pitch: 0.36, dist: 7.8 },
+      summary: 'Módulo independente coberto e ventilado para 15 a 20 codornas japonesas.',
+      items: [
+        'Bateria metálica 2 andares (~450–500 cm²/ave)',
+        'Bebedouro nipple + comedouro anti-desperdício',
+        'Bandejas deslizantes (limpeza a cada 1–2 dias)',
+        'Piso inclinado para coleta limpa de ovos'
+      ],
+      production: '350 a 480 ovos/mês (~12–16/dia) · Ração ~12–18 kg/mês.',
+      alert: 'Sombrite lateral nas tardes quentes; esterco vai para a composteira.'
+    },
+    {
+      id: 6, name: 'Mandioca e Tubérculos', short: 'Mandioca', area: '65 m²', dims: '10,0 × 6,5 m', phase: 1, color: '#b69049',
+      bounds: { x0: -8, x1: 2, z0: -2.0, z1: 4.5 }, labelPos: [-3.0, 2.2, 1.2],
+      cam: { target: [-3.0, 0.6, 1.2], yaw: 0.45, pitch: 0.50, dist: 12.2 },
+      summary: 'Área central ensolarada de carboidratos e energia básica com rotação e consórcio.',
+      items: [
+        'Macaxeira mansa (28 m²): 28–32 manivas',
+        'Batata-doce (12 m²): 35–40 ramas em leirões',
+        'Cará (6 m²) e Inhame (6 m²) tutorados',
+        'Milho + Feijão-caupi + Abóbora (13 m²)'
+      ],
+      production: '60–95 kg macaxeira + 25–35 kg batata-doce + 30–42 kg cará/inhame.',
+      alert: 'Use macaxeira mansa. Nunca descarte manipueira perto do poço, aves ou peixes!'
+    },
+    {
+      id: 7, name: 'Meliponário (Abelhas)', short: 'Meliponário', area: '10 m²', dims: '2,0 × 5,0 m', phase: 2, color: '#d4a331',
+      bounds: { x0: -10, x1: -8, z0: -2.0, z1: 3.0 }, labelPos: [-9.0, 2.6, 0.5],
+      cam: { target: [-9.0, 1.1, 0.5], yaw: 1.15, pitch: 0.34, dist: 8.5 },
+      summary: 'Abrigo estreito em zona calma (Oeste) com entradas voltadas ao sol da manhã (Leste).',
+      items: [
+        'Uruçu-amarela, Uruçu-cinzenta/Tiúba e Jataí',
+        'Início com 3 caixas INPA (Fase 2), até 6 caixas (Fase 3)',
+        'Copinho anti-formiga em TODOS os postes',
+        'Pasto melífero: alfavaca, cosmos, acerola e cupuaçu'
+      ],
+      production: 'Polinização contínua + 2 a 5 kg de mel/ano (ano 2+).',
+      alert: 'Origem legal (CONAMA 496/2020). Não use Jandaíra (semiárido).'
+    },
+    {
+      id: 8, name: 'Horta e Temperos', short: 'Horta', area: '45 m²', dims: '9,0 × 5,0 m (8 canteiros)', phase: 1, color: '#4ea34b',
+      bounds: { x0: -10, x1: -1, z0: 5.5, z1: 10.5 }, labelPos: [-5.5, 2.4, 8.0],
+      cam: { target: [-5.5, 0.7, 8.0], yaw: 0.52, pitch: 0.44, dist: 11.4 },
+      summary: '8 canteiros elevados (30–40 cm) com borda de madeira/tijolo, cobertura morta e gotejamento.',
+      items: [
+        'Verduras: couve, jambu, chicória-do-Pará, vinagreira, alface, ora-pro-nóbis',
+        'Legumes: quiabo, maxixe, abóbora, pepino, berinjela, pimentão, tomate',
+        'Temperos: coentro, cebolinha, alfavaca, pimentas, gengibre, cúrcuma, hortelã',
+        'Sombrite 50% parcial removível sobre folhosas'
+      ],
+      production: '18 a 30 kg/mês de hortaliças e temperos frescos.',
+      alert: 'Escalonar alface e coentro a cada 15 dias.'
+    },
+    {
+      id: 9, name: 'Poço, Reservatório e Apoio', short: 'Poço / Apoio', area: '10 m²', dims: '5,0 × 2,0 m', phase: 1, color: '#3e84b8',
+      bounds: { x0: -10, x1: -5, z0: 10.5, z1: 12.5 }, labelPos: [-7.5, 3.6, 11.5],
+      cam: { target: [-7.5, 1.5, 11.5], yaw: 0.55, pitch: 0.35, dist: 9.5 },
+      summary: 'Cota mais alta (SO) garantindo proteção sanitária da água do poço.',
+      items: [
+        'Poço com laje sanitária 1,5 × 1,5 m e tampa vedada (Fase 1)',
+        'Torre: caixa 2.000 L produção (Fase 2) + 1.000 L potável (Fase 3)',
+        'Bancada limpa de processamento/secagem (Fase 3)',
+        'Tambores herméticos de ração e ferramentas'
+      ],
+      production: 'Autonomia ~3 dias (~1.030 L/dia total).',
+      alert: 'Tratar água de beber (cloração + filtro de barro) e testar anualmente.'
+    },
+    {
+      id: 10, name: 'Viveiro de Mudas', short: 'Mudas', area: '10 m²', dims: '5,0 × 2,0 m', phase: 1, color: '#4e8a64',
+      bounds: { x0: -4.5, x1: 0.5, z0: 10.5, z1: 12.5 }, labelPos: [-2.0, 2.3, 11.5],
+      cam: { target: [-2.0, 0.8, 11.5], yaw: 0.25, pitch: 0.42, dist: 8.0 },
+      summary: 'Berçário com sombrite 50% e 2 bancadas elevadas junto à água.',
+      items: [
+        'Mudas próprias de hortaliças, mamão, maracujá e pimentas',
+        'Proteção contra chuvas fortes e sol intenso',
+        'Bandejas e embalagens recicladas'
+      ],
+      production: 'Autonomia de mudas para escalonamento contínuo.',
+      alert: 'Bancadas a 0,80 m evitam lesmas e encharcamento.'
+    },
+    {
+      id: 11, name: 'Caminhos e Convivência', short: 'Convivência', area: '100 m²', dims: 'Acesso Sul + corredores + pergolado', phase: 1, color: '#b8946e',
+      bounds: { x0: 0.2, x1: 3.3, z0: 2.2, z1: 5.5 }, labelPos: [1.75, 2.8, 3.85],
+      cam: { target: [1.75, 1.0, 3.85], yaw: 0.25, pitch: 0.38, dist: 9.8 },
+      summary: 'Circulação em terra compactada/cascalho, portão ao Sul e pergolado de maracujá.',
+      items: [
+        'Entrada principal ao Sul com portão de madeira',
+        'Corredores de 1,0–1,4 m drenados para carrinho de mão',
+        'Pergolado central (Fase 3) com maracujá-azedo e banco'
+      ],
+      production: 'Sombra produtiva e conforto no manejo.',
+      alert: 'Micro-valetas levam enxurrada ao pomar Norte.'
+    }
+  ];
+
+  const CAM_PRESETS = {
+    overview: { target: [0.0, 0.7, 0.5], yaw: 0.48, pitch: 0.58, dist: 31.5 },
+    top:      { target: [0.0, 0.0, 0.0], yaw: 0.0,  pitch: 1.50, dist: 35.5 },
+    horta:    SECTORS[7].cam,
+    pomar:    SECTORS[0].cam,
+    aves:     { target: [7.2, 0.9, 5.2], yaw: -0.90, pitch: 0.42, dist: 14.5 },
+    peixes:   SECTORS[1].cam,
+    abelhas:  SECTORS[6].cam,
+    apoio:    { target: [0.2, 1.0, 3.2], yaw: 0.55, pitch: 0.56, dist: 27.0 }
+  };
+
+  // =========================================================================
+  // 2. MATEMÁTICA 3D
+  // =========================================================================
+  const v3 = {
+    sub: (a, b) => [a[0]-b[0], a[1]-b[1], a[2]-b[2]],
+    add: (a, b) => [a[0]+b[0], a[1]+b[1], a[2]+b[2]],
+    scale: (a, s) => [a[0]*s, a[1]*s, a[2]*s],
+    cross: (a, b) => [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]],
+    dot: (a, b) => a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
+    norm: (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0]/l, a[1]/l, a[2]/l]; }
+  };
+  function mat4Id() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
+  function mat4Persp(fovy, aspect, near, far) {
+    const f = 1 / Math.tan(fovy / 2), nf = 1 / (near - far);
+    return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0]);
+  }
+  function mat4LookAt(eye, target, up) {
+    const z = v3.norm(v3.sub(eye, target));
+    const x = v3.norm(v3.cross(up, z));
+    const y = v3.cross(z, x);
+    return new Float32Array([
+      x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0,
+      -v3.dot(x,eye),-v3.dot(y,eye),-v3.dot(z,eye),1
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) {
+      o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+    }
+    return o;
+  }
+  function mat4Invert(m) {
+    const i = new Float32Array(16);
+    i[0]=m[5]*m[10]*m[15]-m[5]*m[11]*m[14]-m[9]*m[6]*m[15]+m[9]*m[7]*m[14]+m[13]*m[6]*m[11]-m[13]*m[7]*m[10];
+    i[4]=-m[4]*m[10]*m[15]+m[4]*m[11]*m[14]+m[8]*m[6]*m[15]-m[8]*m[7]*m[14]-m[12]*m[6]*m[11]+m[12]*m[7]*m[10];
+    i[8]=m[4]*m[9]*m[15]-m[4]*m[11]*m[13]-m[8]*m[5]*m[15]+m[8]*m[7]*m[13]+m[12]*m[5]*m[11]-m[12]*m[7]*m[9];
+    i[12]=-m[4]*m[9]*m[14]+m[4]*m[10]*m[13]+m[8]*m[5]*m[14]-m[8]*m[6]*m[13]-m[12]*m[5]*m[10]+m[12]*m[6]*m[9];
+    i[1]=-m[1]*m[10]*m[15]+m[1]*m[11]*m[14]+m[9]*m[2]*m[15]-m[9]*m[3]*m[14]-m[13]*m[2]*m[11]+m[13]*m[3]*m[10];
+    i[5]=m[0]*m[10]*m[15]-m[0]*m[11]*m[14]-m[8]*m[2]*m[15]+m[8]*m[3]*m[14]+m[12]*m[2]*m[11]-m[12]*m[3]*m[10];
+    i[9]=-m[0]*m[9]*m[15]+m[0]*m[11]*m[13]+m[8]*m[1]*m[15]-m[8]*m[3]*m[13]-m[12]*m[1]*m[11]+m[12]*m[3]*m[9];
+    i[13]=m[0]*m[9]*m[14]-m[0]*m[10]*m[13]-m[8]*m[1]*m[14]+m[8]*m[2]*m[13]+m[12]*m[1]*m[10]-m[12]*m[2]*m[9];
+    i[2]=m[1]*m[6]*m[15]-m[1]*m[7]*m[14]-m[5]*m[2]*m[15]+m[5]*m[3]*m[14]+m[13]*m[2]*m[7]-m[13]*m[3]*m[6];
+    i[6]=-m[0]*m[6]*m[15]+m[0]*m[7]*m[14]+m[4]*m[2]*m[15]-m[4]*m[3]*m[14]-m[12]*m[2]*m[7]+m[12]*m[3]*m[6];
+    i[10]=m[0]*m[5]*m[15]-m[0]*m[7]*m[13]-m[4]*m[1]*m[15]+m[4]*m[3]*m[13]+m[12]*m[1]*m[7]-m[12]*m[3]*m[5];
+    i[14]=-m[0]*m[5]*m[14]+m[0]*m[6]*m[13]+m[4]*m[1]*m[14]-m[4]*m[2]*m[13]-m[12]*m[1]*m[6]+m[12]*m[2]*m[5];
+    i[3]=-m[1]*m[6]*m[11]+m[1]*m[7]*m[10]+m[5]*m[2]*m[11]-m[5]*m[3]*m[10]-m[9]*m[2]*m[7]+m[9]*m[3]*m[6];
+    i[7]=m[0]*m[6]*m[11]-m[0]*m[7]*m[10]-m[4]*m[2]*m[11]+m[4]*m[3]*m[10]+m[8]*m[2]*m[7]-m[8]*m[3]*m[6];
+    i[11]=-m[0]*m[5]*m[11]+m[0]*m[7]*m[9]+m[4]*m[1]*m[11]-m[4]*m[3]*m[9]-m[8]*m[1]*m[7]+m[8]*m[3]*m[5];
+    i[15]=m[0]*m[5]*m[10]-m[0]*m[6]*m[9]-m[4]*m[1]*m[10]+m[4]*m[2]*m[9]+m[8]*m[1]*m[6]-m[8]*m[2]*m[5];
+    const det = m[0]*i[0]+m[1]*i[4]+m[2]*i[8]+m[3]*i[12];
+    if (!det) return mat4Id();
+    const id = 1 / det;
+    for (let k = 0; k < 16; k++) i[k] *= id;
+    return i;
+  }
+  function projectPt(p, vp, w, h) {
+    const x = p[0], y = p[1], z = p[2];
+    const cx = vp[0]*x + vp[4]*y + vp[8]*z + vp[12];
+    const cy = vp[1]*x + vp[5]*y + vp[9]*z + vp[13];
+    const cw = vp[3]*x + vp[7]*y + vp[11]*z + vp[15];
+    if (cw <= 0.2) return null;
+    return { x: (cx/cw*0.5+0.5)*w, y: (1-(cy/cw*0.5+0.5))*h, z: cw };
+  }
+  function hexToRgb(hex) {
+    const n = parseInt(hex.slice(1), 16);
+    return [((n>>16)&255)/255, ((n>>8)&255)/255, (n&255)/255];
+  }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  let seed = 42026;
+  function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
+  function groundY(x, z) {
+    return 0.34 * clamp(((10 - x)/20)*0.55 + ((z + 12.5)/25)*0.45, 0, 1);
+  }
+
+  // =========================================================================
+  // 3. MESH BUILDER (COMPATÍVEL COM WEBGL E CANVAS 2D!)
+  // =========================================================================
+  class MeshBuilder {
+    constructor() { this.pos = []; this.norm = []; this.col = []; this.meta = []; this.tris = []; }
+    _v(p, n, rgba, m) {
+      this.pos.push(p[0], p[1], p[2]);
+      this.norm.push(n[0], n[1], n[2]);
+      this.col.push(rgba[0], rgba[1], rgba[2], rgba[3]);
+      this.meta.push(m);
+    }
+    tri(p0, p1, p2, rgba, m = 0, nO = null) {
+      const n = nO || v3.norm(v3.cross(v3.sub(p1, p0), v3.sub(p2, p0)));
+      this._v(p0, n, rgba, m); this._v(p1, n, rgba, m); this._v(p2, n, rgba, m);
+      this.tris.push({ p0, p1, p2, n, rgba, m });
+    }
+    quad(p0, p1, p2, p3, rgba, m = 0, nO = null) {
+      this.tri(p0, p1, p2, rgba, m, nO);
+      this.tri(p0, p2, p3, rgba, m, nO);
+    }
+    quad2(p0, p1, p2, p3, rgba, m = 0) {
+      this.quad(p0, p1, p2, p3, rgba, m);
+      this.quad(p0, p3, p2, p1, rgba, m);
+    }
+    box(cx, cy, cz, sx, sy, sz, hex, a = 1, m = 0, ry = 0) {
+      const rgb = Array.isArray(hex) ? hex : hexToRgb(hex);
+      const hx = sx/2, hy = sy/2, hz = sz/2;
+      const c = Math.cos(ry), s = Math.sin(ry);
+      const R = (x,y,z) => [cx + x*c - z*s, cy + y, cz + x*s + z*c];
+      const p = [R(-hx,-hy,-hz),R(hx,-hy,-hz),R(hx,hy,-hz),R(-hx,hy,-hz),R(-hx,-hy,hz),R(hx,-hy,hz),R(hx,hy,hz),R(-hx,hy,hz)];
+      this.quad(p[4],p[5],p[6],p[7], [rgb[0],rgb[1],rgb[2],a], m);
+      this.quad(p[1],p[0],p[3],p[2], [rgb[0]*0.9,rgb[1]*0.9,rgb[2]*0.9,a], m);
+      this.quad(p[5],p[1],p[2],p[6], [rgb[0]*0.92,rgb[1]*0.92,rgb[2]*0.92,a], m);
+      this.quad(p[0],p[4],p[7],p[3], [rgb[0]*0.92,rgb[1]*0.92,rgb[2]*0.92,a], m);
+      this.quad(p[7],p[6],p[2],p[3], [clamp(rgb[0]*1.05,0,1),clamp(rgb[1]*1.05,0,1),clamp(rgb[2]*1.05,0,1),a], m);
+      this.quad(p[0],p[1],p[5],p[4], [rgb[0]*0.72,rgb[1]*0.72,rgb[2]*0.72,a], m);
+    }
+    groundQuad(x0, x1, z0, z1, yOff, hex, a = 1, m = 0) {
+      const rgb = Array.isArray(hex) ? hex : hexToRgb(hex);
+      this.quad(
+        [x0, groundY(x0,z1)+yOff, z1], [x1, groundY(x1,z1)+yOff, z1],
+        [x1, groundY(x1,z0)+yOff, z0], [x0, groundY(x0,z0)+yOff, z0],
+        [rgb[0],rgb[1],rgb[2],a], m, [0,1,0]
+      );
+    }
+    shadowDisc(cx, cz, rx, rz, alpha = 0.22) {
+      const seg = 10, cy = groundY(cx, cz) + 0.025, center = [cx, cy, cz];
+      const col = [0.05, 0.07, 0.05, alpha];
+      for (let i = 0; i < seg; i++) {
+        const a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
+        const x0 = cx+Math.cos(a0)*rx, z0 = cz+Math.sin(a0)*rz;
+        const x1 = cx+Math.cos(a1)*rx, z1 = cz+Math.sin(a1)*rz;
+        this.tri(center, [x1, groundY(x1,z1)+0.025, z1], [x0, groundY(x0,z0)+0.025, z0], col, 0, [0,1,0]);
+      }
+    }
+    cyl(cx, y0, cz, rb, rt, h, hex, seg = 8, a = 1, m = 0, cap = true) {
+      const rgb = Array.isArray(hex) ? hex : hexToRgb(hex);
+      const rgba = [rgb[0], rgb[1], rgb[2], a];
+      for (let i = 0; i < seg; i++) {
+        const a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
+        const p0 = [cx+Math.cos(a0)*rb, y0, cz+Math.sin(a0)*rb];
+        const p1 = [cx+Math.cos(a1)*rb, y0, cz+Math.sin(a1)*rb];
+        const p2 = [cx+Math.cos(a1)*rt, y0+h, cz+Math.sin(a1)*rt];
+        const p3 = [cx+Math.cos(a0)*rt, y0+h, cz+Math.sin(a0)*rt];
+        this.quad(p0, p1, p2, p3, rgba, m);
+        if (cap && rt > 0.002) this.tri([cx,y0+h,cz], p3, p2, [clamp(rgb[0]*1.06,0,1),clamp(rgb[1]*1.06,0,1),clamp(rgb[2]*1.06,0,1),a], m, [0,1,0]);
+      }
+    }
+    tube(pA, pB, r, hex, seg = 6, a = 1, m = 0) {
+      const rgb = Array.isArray(hex) ? hex : hexToRgb(hex);
+      const rgba = [rgb[0], rgb[1], rgb[2], a];
+      const d = v3.sub(pB, pA), len = Math.hypot(d[0], d[1], d[2]);
+      if (len < 0.001) return;
+      const fwd = [d[0]/len, d[1]/len, d[2]/len];
+      const ref = Math.abs(fwd[1]) > 0.9 ? [1,0,0] : [0,1,0];
+      const u = v3.norm(v3.cross(fwd, ref)), v = v3.cross(fwd, u);
+      for (let i = 0; i < seg; i++) {
+        const a0 = i/seg*Math.PI*2, a1 = (i+1)/seg*Math.PI*2;
+        const o0 = v3.add(v3.scale(u, Math.cos(a0)*r), v3.scale(v, Math.sin(a0)*r));
+        const o1 = v3.add(v3.scale(u, Math.cos(a1)*r), v3.scale(v, Math.sin(a1)*r));
+        this.quad(v3.add(pA,o0), v3.add(pA,o1), v3.add(pB,o1), v3.add(pB,o0), rgba, m);
+      }
+    }
+    sphere(cx, cy, cz, rx, ry, rz, hex, lat = 4, lon = 6, a = 1, m = 0) {
+      const rgb = Array.isArray(hex) ? hex : hexToRgb(hex);
+      for (let i = 0; i < lat; i++) {
+        const t0 = i/lat*Math.PI, t1 = (i+1)/lat*Math.PI;
+        const sh = 0.85 + 0.22 * Math.cos(t0 * 0.85);
+        const col = [clamp(rgb[0]*sh,0,1), clamp(rgb[1]*sh,0,1), clamp(rgb[2]*sh,0,1), a];
+        for (let j = 0; j < lon; j++) {
+          const p0 = j/lon*Math.PI*2, p1 = (j+1)/lon*Math.PI*2;
+          const pt = (t, p) => [cx+Math.sin(t)*Math.cos(p)*rx, cy+Math.cos(t)*ry, cz+Math.sin(t)*Math.sin(p)*rz];
+          const v0=pt(t0,p0), v1=pt(t0,p1), v2=pt(t1,p1), v3p=pt(t1,p0);
+          if (i > 0) this.tri(v0, v1, v2, col, m);
+          if (i < lat-1) this.tri(v0, v2, v3p, col, m);
+        }
+      }
+    }
+    slopedRoof(cx, yLow, cz, sx, sz, rise, hex, rotY = 0, ov = 0) {
+      const rgb = hexToRgb(hex), col = [rgb[0],rgb[1],rgb[2],1], side = [rgb[0]*0.8,rgb[1]*0.8,rgb[2]*0.8,1];
+      const hx = sx/2+ov, hz = sz/2+ov, c = Math.cos(rotY), s = Math.sin(rotY);
+      const R = (x,y,z) => [cx + x*c - z*s, yLow+y, cz + x*s + z*c];
+      const t = 0.06;
+      const fl=R(-hx,0,hz), fr=R(hx,0,hz), br=R(hx,rise,-hz), bl=R(-hx,rise,-hz);
+      const flt=R(-hx,t,hz), frt=R(hx,t,hz), brt=R(hx,rise+t,-hz), blt=R(-hx,rise+t,-hz);
+      this.quad(flt,frt,brt,blt,col); this.quad(bl,br,fr,fl,side);
+      this.quad(fl,fr,frt,flt,side); this.quad(br,bl,blt,brt,side);
+      this.quad(fr,br,brt,frt,side); this.quad(bl,fl,flt,blt,side);
+    }
+    gableRoof(cx, yE, cz, sx, sz, rise, hex) {
+      const rgb = hexToRgb(hex);
+      const cA = [clamp(rgb[0]*1.04,0,1),clamp(rgb[1]*1.04,0,1),clamp(rgb[2]*1.04,0,1),1];
+      const cB = [rgb[0]*0.86,rgb[1]*0.86,rgb[2]*0.86,1];
+      const g = [...hexToRgb('#8b6240'), 1];
+      const hx = sx/2, hz = sz/2;
+      const e0=[cx-hx,yE,cz+hz], e1=[cx+hx,yE,cz+hz], e2=[cx+hx,yE,cz-hz], e3=[cx-hx,yE,cz-hz];
+      const r0=[cx-hx,yE+rise,cz], r1=[cx+hx,yE+rise,cz];
+      this.quad2(e0,e1,r1,r0,cA); this.quad2(e2,e3,r0,r1,cB);
+      this.tri(e3,e0,r0,g); this.tri(e1,e2,r1,g);
+    }
+    palmFrond(ox, oy, oz, ang, len, wid, droop, hex, m = 1) {
+      const rgb = hexToRgb(hex), segs = 3;
+      const ca = Math.cos(ang), sa = Math.sin(ang), px = -sa, pz = ca;
+      for (let i = 0; i < segs; i++) {
+        const t0 = i/segs, t1 = (i+1)/segs;
+        const r0 = t0*len, r1 = t1*len;
+        const y0 = Math.sin(t0*Math.PI*0.78)*0.52 - t0*t0*droop;
+        const y1 = Math.sin(t1*Math.PI*0.78)*0.52 - t1*t1*droop;
+        const w0 = Math.sin(t0*Math.PI)*wid*0.52 + 0.04;
+        const w1 = Math.sin(t1*Math.PI)*wid*0.52 + (i===segs-1 ? 0 : 0.03);
+        const sh = 0.86 + 0.22*(1-t0);
+        const rgba = [clamp(rgb[0]*sh,0,1),clamp(rgb[1]*sh,0,1),clamp(rgb[2]*sh,0,1),1];
+        this.quad2(
+          [ox+ca*r0+px*w0, oy+y0, oz+sa*r0+pz*w0],
+          [ox+ca*r0-px*w0, oy+y0, oz+sa*r0-pz*w0],
+          [ox+ca*r1-px*w1, oy+y1, oz+sa*r1-pz*w1],
+          [ox+ca*r1+px*w1, oy+y1, oz+sa*r1+pz*w1],
+          rgba, m
+        );
+      }
+    }
+  }
+
+  const batches = [];
+  function getBatch(sectorId, phase = 1, transparent = false, waterOverlay = false) {
+    let b = batches.find(x => x.sectorId===sectorId && x.phase===phase && x.transparent===transparent && x.waterOverlay===waterOverlay);
+    if (!b) { b = { sectorId, phase, transparent, waterOverlay, mb: new MeshBuilder(), gpu: null }; batches.push(b); }
+    return b.mb;
+  }
+
+  // =========================================================================
+  // 4. CONSTRUÇÃO DA CENA 3D (EXATAMENTE 20 × 25 m = 500 m²)
+  // =========================================================================
+  function addAcai(mb, cx, cz, stems = 3) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, 1.9, 1.9, 0.22);
+    for (let s = 0; s < stems; s++) {
+      const a = (s/stems)*Math.PI*2+0.4, ox=cx+Math.cos(a)*0.26, oz=cz+Math.sin(a)*0.26, h=4.5+s*0.75;
+      const lx=Math.cos(a)*0.34, lz=Math.sin(a)*0.34;
+      mb.tube([ox,y,oz],[ox+lx,y+h,oz+lz],0.075,'#8e8272',6);
+      mb.sphere(ox+lx+0.16,y+h-0.32,oz+lz+0.1,0.18,0.22,0.18,'#2e183b',3,5);
+      for (let f=0;f<8;f++) mb.palmFrond(ox+lx,y+h,oz+lz,(f/8)*Math.PI*2+s,1.9,0.44,1.0,f%2?'#2d7d38':'#3d9444',1);
+    }
+  }
+  function addCoconut(mb, cx, cz) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, 2.4, 2.4, 0.22);
+    mb.tube([cx,y,cz],[cx-0.45,y+3.3,cz+0.35],0.19,'#8b765f',7);
+    mb.tube([cx-0.45,y+3.3,cz+0.35],[cx-0.3,y+6.3,cz+0.32],0.14,'#99836c',7);
+    for (let c=0;c<4;c++) mb.sphere(cx-0.3+Math.cos(c*1.57)*0.22,y+6.05,cz+0.32+Math.sin(c*1.57)*0.22,0.15,0.16,0.15,'#5c9436',3,5);
+    for (let f=0;f<9;f++) mb.palmFrond(cx-0.3,y+6.3,cz+0.32,(f/9)*Math.PI*2,2.6,0.52,1.25,f%2?'#3d8c3c':'#4fa345',1);
+  }
+  function addPupunha(mb, cx, cz) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, 1.6, 1.6, 0.2);
+    for (let s=0;s<2;s++) {
+      const ox=cx+(s?0.32:-0.18), oz=cz+(s?0.18:-0.12), h=s?4.2:5.2;
+      mb.cyl(ox,y,oz,0.11,0.08,h,'#78624d',6);
+      mb.sphere(ox+0.16,y+h-0.35,oz,0.19,0.2,0.19,'#d45a28',3,5);
+      for (let f=0;f<7;f++) mb.palmFrond(ox,y+h,oz,(f/7)*Math.PI*2+s,1.8,0.42,0.82,'#3c8f38',1);
+    }
+  }
+  function addBanana(mb, cx, cz) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, 1.45, 1.45, 0.2);
+    for (let s=0;s<2;s++) {
+      const ox=cx+(s?0.3:-0.1), oz=cz+(s?0.16:-0.1), h=s?1.75:2.45;
+      mb.cyl(ox,y,oz,0.14,0.10,h,'#6b8e3e',7);
+      if (s===0) { mb.cyl(ox+0.25,y+h-0.8,oz+0.18,0.13,0.17,0.6,'#6ca338',5); mb.sphere(ox+0.25,y+h-0.95,oz+0.18,0.09,0.15,0.09,'#6e2333',3,4); }
+      for (let f=0;f<6;f++) mb.palmFrond(ox,y+h,oz,(f/6)*Math.PI*2+s,1.5,0.66,0.62,f%2?'#59a63c':'#4a9433',1);
+    }
+  }
+  function addTree(mb, cx, cz, th, rx, ry, hexL, hexF = null, caul = false) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, rx*0.95, rx*0.95, 0.22);
+    mb.cyl(cx,y,cz,0.17,0.11,th,'#664a35',7);
+    if (caul && hexF) for (let k=0;k<4;k++) mb.sphere(cx+Math.cos(k*1.57)*0.18,y+0.7+(k%2)*0.32,cz+Math.sin(k*1.57)*0.18,0.08,0.14,0.08,k%2?'#e09a26':'#a84f24',3,4);
+    mb.sphere(cx,y+th+ry*0.45,cz,rx,ry,rx*0.92,hexL,4,6,1,1);
+    mb.sphere(cx+rx*0.35,y+th+ry*0.25,cz-rx*0.18,rx*0.62,ry*0.62,rx*0.6,hexL,4,6,1,1);
+    if (!caul && hexF) for (let k=0;k<5;k++) mb.sphere(cx+Math.cos(k*1.25)*rx*0.65,y+th+0.2+(k%2)*0.3,cz+Math.sin(k*1.25)*rx*0.6,0.11,0.12,0.11,hexF,3,4);
+  }
+  function addPapaya(mb, cx, cz) {
+    const y = groundY(cx, cz); mb.shadowDisc(cx, cz, 0.85, 0.85, 0.16);
+    mb.cyl(cx,y,cz,0.09,0.06,2.65,'#8f8769',6);
+    for (let k=0;k<4;k++) mb.sphere(cx+Math.cos(k*1.57)*0.12,y+2.1+(k%2)*0.16,cz+Math.sin(k*1.57)*0.12,0.08,0.11,0.08,k%2?'#e6a825':'#6ea838',3,4);
+    for (let f=0;f<7;f++) mb.palmFrond(cx,y+2.65,cz,(f/7)*Math.PI*2,1.0,0.4,0.32,'#4ea138',1);
+  }
+  function addPineapple(mb, cx, cz, fruit) {
+    const y = groundY(cx, cz);
+    for (let i=0;i<6;i++) mb.palmFrond(cx,y+0.05,cz,(i/6)*Math.PI*2,0.4,0.11,-0.14,i%2?'#4d8f3f':'#5ca346',1);
+    if (fruit) mb.sphere(cx,y+0.24,cz,0.095,0.14,0.095,'#d99c2b',3,4);
+  }
+
+  let pondWaterY = 0;
+  const pondC = [7.5, -10.0];
+
+  function buildScene() {
+    // Environment & forest backdrop
+    const env = getBatch(0, 1);
+    const gridN = 8, ext = 48;
+    for (let ix=-gridN; ix<gridN; ix++) for (let iz=-gridN; iz<gridN; iz++) {
+      const x0=ix/gridN*ext, x1=(ix+1)/gridN*ext, z0=iz/gridN*ext, z1=(iz+1)/gridN*ext;
+      const tone = ((ix+iz)&1)===0 ? '#5c8a47' : '#527e3f';
+      env.groundQuad(x0, x1, z0, z1, -0.03, tone);
+    }
+    env.groundQuad(0.2, 4.4, 12.5, 21.5, -0.005, '#b88d62');
+    env.groundQuad(-28, 28, 21.0, 24.5, -0.01, '#ad835a');
+    env.groundQuad(-10, 10, -12.5, 12.5, 0.0, '#789652');
+
+    for (let i=0;i<24;i++) {
+      const fx = -26 + i*2.25 + (rand()-0.5)*1.2, fz = -17 - rand()*7, s = 1.2 + rand()*1.2;
+      env.shadowDisc(fx, fz, s*1.3, s*1.3, 0.14);
+      env.cyl(fx, groundY(fx,fz), fz, 0.18*s, 0.12*s, 2.3*s, '#5c4632', 6);
+      env.sphere(fx, groundY(fx,fz)+2.8*s, fz, s*1.65, s*1.4, s*1.55, rand()>0.5?'#2f6331':'#3a7538', 4, 6, 1, 1);
+    }
+    for (let i=0;i<10;i++) {
+      [[-14-rand()*6, -12+i*2.6],[14+rand()*6, -12+i*2.6]].forEach(([fx,fz])=>{
+        const s=1.0+rand()*1.0;
+        env.cyl(fx, groundY(fx,fz), fz, 0.16*s, 0.11*s, 2.1*s, '#5c4632', 5);
+        env.sphere(fx, groundY(fx,fz)+2.6*s, fz, s*1.5, s*1.25, s*1.45, rand()>0.5?'#29592b':'#376e36', 3, 5, 1, 1);
+      });
+    }
+    // Perimeter fence
+    for (let x=-10;x<=10;x+=2.5) { env.cyl(x,groundY(x,-12.5),-12.5,0.06,0.055,1.4,'#6e5238',5); if(x<0.7||x>3.7) env.cyl(x,groundY(x,12.5),12.5,0.06,0.055,1.4,'#6e5238',5); }
+    for (let z=-10;z<=10;z+=2.5) { env.cyl(-10,groundY(-10,z),z,0.06,0.055,1.4,'#6e5238',5); env.cyl(10,groundY(10,z),z,0.06,0.055,1.4,'#6e5238',5); }
+
+    // 1. POMAR
+    const p1 = getBatch(1,1), p2 = getBatch(1,2);
+    p1.groundQuad(-9.9, 4.9, -12.4, -2.55, 0.015, '#596b38');
+    addBanana(p1,-8.3,-4.7); addBanana(p1,-5.8,-8.5); addBanana(p1,0.8,-4.9); addBanana(p1,-2.2,-9.8);
+    addPapaya(p1,-6.4,-3.7); addPapaya(p1,-0.6,-3.8); addPapaya(p1,2.2,-3.7);
+    addTree(p1,-4.5,-3.8,0.9,0.85,0.72,'#3f8a3c','#d63a2e');
+    addTree(p1,-1.6,-3.6,0.85,0.78,0.68,'#469440','#db3c30');
+    addTree(p1,3.6,-4.0,0.95,0.88,0.78,'#49993c','#9ec732');
+    for (let r=0;r<4;r++) for (let c=0;c<5;c++) addPineapple(p1,-0.2+r*0.8,-6.0-c*0.75,(r+c)%2===0);
+    for (let m=0;m<4;m++) { const mx=-3+m*2.2; p1.sphere(mx,groundY(mx,-12.3)+1.0,-12.3,0.68,0.5,0.34,'#478f3c',3,5,1,1); p1.sphere(mx+0.15,groundY(mx,-12.3)+1.1,-12.1,0.08,0.08,0.08,'#f0c424',3,4); }
+    addCoconut(p2,-8.5,-10.8); addTree(p2,-5.6,-10.8,2.7,2.1,1.75,'#2d6e35','#78a33a');
+    addTree(p2,2.4,-10.8,2.5,1.85,1.5,'#3b8234','#ebb52d');
+    addPupunha(p2,-2.5,-11.4); addPupunha(p2,0.2,-11.3);
+    addAcai(p2,-3.5,-7.2,3); addAcai(p2,3.8,-8.5,4);
+    addTree(p2,-7.3,-7.8,1.35,1.3,1.0,'#316e32','#6e4c2b'); addTree(p2,-4.4,-6.0,1.3,1.2,0.95,'#2e6930','#704d2c');
+    addTree(p2,-8.6,-6.4,1.1,0.95,0.82,'#3a7a36','#e09a26',true); addTree(p2,-6.0,-5.5,1.05,0.9,0.8,'#3d7f38','#e09a26',true);
+    addTree(p2,-2.4,-6.2,1.05,0.9,0.8,'#367534','#d98a22',true); addTree(p2,3.4,-6.2,1.35,1.18,0.95,'#418a3d','#cf6e46');
+
+    // 2. VIVEIRO DE PEIXES (Fase 2)
+    const pk = getBatch(2,2), pkw = getBatch(2,2,true,true);
+    const px = pondC[0], pz = pondC[1], pgy = groundY(px,pz);
+    pondWaterY = pgy + 0.44;
+    pk.groundQuad(5,10,-12.5,-7.5,0.02,'#a38968');
+    pk.box(px,pgy+0.28,pz+1.68,4.6,0.56,0.24,'#9e9c92'); pk.box(px,pgy+0.28,pz-1.68,4.6,0.56,0.24,'#9e9c92');
+    pk.box(px-2.18,pgy+0.28,pz,0.24,0.56,3.6,'#9e9c92'); pk.box(px+2.18,pgy+0.28,pz,0.24,0.56,3.6,'#9e9c92');
+    pk.box(px,pgy+0.05,pz,4.2,0.1,3.2,'#2b4738');
+    pkw.quad([px-2.06,pondWaterY,pz+1.56],[px+2.06,pondWaterY,pz+1.56],[px+2.06,pondWaterY,pz-1.56],[px-2.06,pondWaterY,pz-1.56],[...hexToRgb('#4f7c54'),0.68],2,[0,1,0]);
+    [[-2.2,-1.7],[2.2,-1.7],[2.2,1.7],[-2.2,1.7]].forEach(([ox,oz])=>pk.cyl(px+ox,pgy+0.56,pz+oz,0.045,0.04,0.95,'#6e5238',5));
+    pkw.quad2([px-2.2,pgy+1.45,pz+1.7],[px+2.2,pgy+1.45,pz+1.7],[px+2.2,pgy+1.45,pz-1.7],[px-2.2,pgy+1.45,pz-1.7],[0.15,0.25,0.18,0.22]);
+    pk.tube([px+2.45,pgy+0.05,pz-0.3],[px+2.45,pgy+1.05,pz-0.3],0.045,'#e8ebed',6,1,3);
+    pk.tube([px+2.45,pgy+1.05,pz-0.3],[px+1.85,pgy+1.05,pz-0.3],0.045,'#e8ebed',6,1,3);
+    pkw.tube([px+1.85,pgy+1.02,pz-0.3],[px+1.45,pondWaterY+0.02,pz-0.3],0.04,'#d9f2ff',5,0.75,2);
+    pk.tube([px-2.3,pgy+0.36,pz],[4.75,groundY(4.75,pz)+0.16,pz],0.055,'#d5dade',6);
+    pk.groundQuad(4.0,5.2,pz-0.35,pz+0.35,0.025,'#3b7d53');
+    pk.box(px-0.3,pgy+0.32,pz+2.15,1.3,0.07,0.34,'#875c36');
+    pk.cyl(px-1.25,pgy,pz+2.1,0.13,0.15,0.34,'#e6e8ea',8,1,3);
+
+    // 3. COMPOSTAGEM (Fase 1)
+    const cp = getBatch(3,1), cgy = groundY(8,-5);
+    cp.groundQuad(6,10,-6.5,-3.5,0.018,'#967754');
+    cp.shadowDisc(8,-5,2.2,1.5,0.2);
+    ['#9c7d48','#574029','#332518'].forEach((col,i)=>{
+      const cx=6.8+i*1.05, h=0.72-i*0.09;
+      cp.box(cx-0.46,cgy+0.45,-5.45,0.06,0.9,0.92,'#9e7445');
+      cp.box(cx+0.46,cgy+0.45,-5.45,0.06,0.9,0.92,'#9e7445');
+      cp.box(cx,cgy+0.45,-5.9,0.94,0.9,0.06,'#946c40');
+      cp.box(cx,cgy+h/2,-5.45,0.86,h,0.82,col);
+    });
+    [[6.2,-6.1],[9.8,-6.1],[6.2,-4.65],[9.8,-4.65]].forEach(([x,z])=>cp.cyl(x,groundY(x,z),z,0.06,0.055,z<-5.5?2.1:1.75,'#6b4c30',5));
+    cp.slopedRoof(8,cgy+1.72,-5.35,3.8,1.8,0.4,'#7d7870',0,0.22);
+    for(let t=0;t<3;t++) cp.box(6.75,cgy+0.34+t*0.27,-4.05,0.6,0.24,0.44,'#2f3238',1,3);
+    cp.box(8.85,cgy+0.36,-4.15,0.7,0.24,0.44,'#5c666d');
+    cp.cyl(9.26,cgy+0.15,-4.15,0.17,0.17,0.07,'#2b2d30',8);
+
+    // 4. GALINHEIRO (Fase 1 + calha Fase 3)
+    const ga = getBatch(4,1), gaw = getBatch(4,1,true), ga3 = getBatch(4,3);
+    const gx=6.75, gz=-0.35, ggy=groundY(gx,gz);
+    ga.groundQuad(3.5,10,-2.5,7.5,0.016,'#876f4e');
+    ga.shadowDisc(gx,gz,2.6,2.0,0.24);
+    ga.box(gx,ggy+0.14,gz,4.0,0.28,3.0,'#7a5838');
+    ga.box(gx,ggy+0.62,gz-1.44,4.0,0.66,0.12,'#9e7045'); ga.box(gx,ggy+0.62,gz+1.44,4.0,0.66,0.12,'#9e7045');
+    ga.box(gx-1.94,ggy+0.62,gz,0.12,0.66,3.0,'#9e7045'); ga.box(gx+1.94,ggy+0.62,gz,0.12,0.66,3.0,'#9e7045');
+    [[gx-1.92,gz-1.42],[gx+1.92,gz-1.42],[gx-1.92,gz+1.42],[gx+1.92,gz+1.42]].forEach(([x,z])=>ga.box(x,ggy+1.4,z,0.12,2.2,0.12,'#694a2d'));
+    gaw.quad2([gx-1.92,ggy+0.96,gz+1.42],[gx+1.92,ggy+0.96,gz+1.42],[gx+1.92,ggy+2.14,gz+1.42],[gx-1.92,ggy+2.14,gz+1.42],[0.75,0.75,0.72,0.22]);
+    ga.gableRoof(gx,ggy+2.18,gz,5.2,4.1,0.92,'#7d6e60');
+    ga.cyl(gx-0.75,ggy+0.28,gz+0.3,0.17,0.11,0.34,'#d93d32',7,1,3);
+    for (let z=1.15;z<=7.5;z+=1.58) { ga.cyl(3.5,groundY(3.5,z),z,0.055,0.05,1.72,'#6b4d32',5); ga.cyl(10,groundY(10,z),z,0.055,0.05,1.72,'#6b4d32',5); }
+    for (let x=5.1;x<10;x+=1.65) ga.cyl(x,groundY(x,7.5),7.5,0.055,0.05,1.72,'#6b4d32',5);
+    gaw.quad2([3.5,groundY(3.5,1.15),1.15],[3.5,groundY(3.5,7.5),7.5],[3.5,groundY(3.5,7.5)+1.68,7.5],[3.5,groundY(3.5,1.15)+1.68,1.15],[0.65,0.68,0.65,0.18]);
+    gaw.quad2([3.5,groundY(3.5,7.5),7.5],[10,groundY(10,7.5),7.5],[10,groundY(10,7.5)+1.68,7.5],[3.5,groundY(3.5,7.5)+1.68,7.5],[0.65,0.68,0.65,0.18]);
+    addBanana(ga,8.9,5.9);
+    ga3.tube([gx-2.6,ggy+2.12,gz+2.02],[gx+2.6,ggy+2.12,gz+2.02],0.05,'#eceff1',6,1,3);
+    ga3.cyl(gx-2.45,ggy,gz+2.02,0.3,0.3,0.95,'#1d75c2',10,1,3);
+
+    // 5. CODORNAS (Fase 2)
+    const qm = getBatch(5,2), qgy = groundY(8,10.5);
+    qm.groundQuad(6,10,9.5,11.5,0.018,'#967c5c');
+    qm.shadowDisc(8,10.5,2.1,1.3,0.22);
+    [[6.25,9.65],[9.75,9.65],[6.25,11.35],[9.75,11.35]].forEach(([x,z])=>qm.cyl(x,groundY(x,z),z,0.06,0.055,z<10.5?2.1:1.78,'#6e5034',5));
+    qm.slopedRoof(8,qgy+1.75,10.5,3.85,2.05,0.38,'#7a7368',0,0.22);
+    for (let t=0;t<2;t++) {
+      const y0=qgy+0.62+t*0.48;
+      qm.box(8,y0,10.5,2.6,0.04,0.85,'#c4c9cf',1,3);
+      qm.box(8,y0+0.15,10.95,2.5,0.09,0.11,'#d8dde2',1,3);
+      for (let q=0;q<6;q++) qm.sphere(7.05+q*0.38,y0+0.14,10.5+(q%2?0.1:-0.1),0.085,0.075,0.065,'#78604c',3,4);
+    }
+
+    // 6. MANDIOCA E TUBÉRCULOS (Fase 1)
+    const md = getBatch(6,1);
+    md.groundQuad(-8,2,-2,4.5,0.015,'#7c5c3e');
+    for (let r=0;r<2;r++) {
+      const rz=-1.15+r*1.15;
+      md.box(-3,groundY(-3,rz)+0.08,rz,9.2,0.16,0.56,'#664930');
+      for (let x=-7.2;x<=1.3;x+=1.05) {
+        const y=groundY(x,rz)+0.15; md.cyl(x,y,rz,0.038,0.025,1.02,'#7d6e54',4);
+        for (let l=0;l<5;l++) md.palmFrond(x,y+1.0,rz,l*1.25,0.44,0.17,0.1,'#4a8f3b',1);
+      }
+    }
+    md.box(-3,groundY(-3,1.15)+0.12,1.15,9.0,0.22,0.7,'#694b32');
+    for (let x=-7.2;x<=1.2;x+=0.72) md.sphere(x,groundY(x,1.15)+0.27,1.15,0.38,0.16,0.34,rand()>0.4?'#4d963a':'#639e38',3,5,1,1);
+    for (let x=-7.0;x<=-1.2;x+=1.25) { const y=groundY(x,2.35); md.cyl(x,y,2.35,0.03,0.02,1.6,'#b0915f',4); md.sphere(x,y+0.92,2.35,0.27,0.46,0.25,'#3c853b',3,5,1,1); }
+    for (let x=-0.2;x<=1.5;x+=0.52) for (let z=2.0;z<=3.1;z+=0.55) { const y=groundY(x,z); md.cyl(x,y,z,0.032,0.02,1.8,'#649938',4); md.palmFrond(x,y+1.25,z,rand()*6.28,0.5,0.11,0.3,'#78b040',1); }
+    for (let x=-7.2;x<=-0.9;x+=0.66) md.sphere(x,groundY(x,3.6)+0.22,3.6,0.25,0.19,0.23,'#50963e',3,5,1,1);
+    [[-5.8,4.15],[-3.4,4.18],[-1.6,4.1]].forEach(([x,z])=>md.sphere(x,groundY(x,z)+0.16,z,0.24,0.17,0.22,'#de7a21',4,5));
+
+    // 7. MELIPONÁRIO (Fase 2: 3 caixas, Fase 3: +3 caixas)
+    const m2 = getBatch(7,2), m3 = getBatch(7,3), mgy = groundY(-9,0.5);
+    m2.groundQuad(-10,-8,-2,3,0.018,'#7a6343');
+    m2.shadowDisc(-9,0.5,1.05,2.6,0.2);
+    [[-9.75,-1.75],[-9.75,2.75],[-8.25,-1.75],[-8.25,2.75]].forEach(([x,z])=>m2.cyl(x,groundY(x,z),z,0.055,0.05,x<-9?1.85:2.15,'#694d32',5));
+    m2.slopedRoof(-9,mgy+1.82,0.5,4.9,2.1,0.35,'#876348',-Math.PI/2,0.22);
+    const hive=(mb,hz,col)=>{ const y=groundY(-9,hz); mb.cyl(-9,y,hz,0.05,0.045,0.92,'#6e5238',5); mb.cyl(-9,y+0.45,hz,0.12,0.14,0.1,'#969da6',7,1,3); mb.box(-9,y+0.95,hz,0.42,0.04,0.42,'#7d5a3b'); mb.box(-9,y+1.15,hz,0.3,0.36,0.3,col); mb.box(-9,y+1.35,hz,0.34,0.05,0.34,'#6b4d32'); };
+    hive(m2,-1.25,'#c79b5c'); hive(m2,-0.45,'#d4aa6a'); hive(m2,0.35,'#bd9052');
+    hive(m3,1.15,'#cfa262'); hive(m3,1.95,'#b88c4f'); hive(m3,2.55,'#c99f5f');
+    for (let i=0;i<9;i++) { const fz=-1.6+i*0.52, fy=groundY(-8.08,fz); m2.sphere(-8.08,fy+0.24,fz,0.17,0.2,0.17,'#3f8a3d',3,4,1,1); m2.sphere(-8.04,fy+0.46,fz,0.08,0.08,0.08,i%2?'#9859c9':'#f28c28',3,4); }
+
+    // 8. HORTA E TEMPEROS (8 canteiros elevados — Fase 1)
+    const hr = getBatch(8,1), hrs = getBatch(8,1,true);
+    hr.groundQuad(-10,-1,5.5,10.5,0.016,'#a38764');
+    const bed=(cx,cz,sx,sz,type)=>{
+      const gy=groundY(cx,cz); hr.box(cx,gy+0.17,cz,sx,0.34,sz,'#8a5d3b');
+      hr.box(cx,gy+0.31,cz,sx-0.14,0.08,sz-0.14,'#ab8a56');
+      hr.tube([cx-sx/2+0.12,gy+0.36,cz],[cx+sx/2-0.12,gy+0.36,cz],0.015,'#222426',4);
+      const y=gy+0.37, n=Math.floor(sx/0.55);
+      for (let i=0;i<n;i++) {
+        const x=cx-sx/2+0.42+i*0.55;
+        [-0.22,0.22].forEach(dz=>{
+          const col=type==='alface'?'#72c44b':type==='couve'?'#2d7d47':type==='jambu'?'#41943c':type==='quiabo'?'#4e9c3e':type==='pimentao'?'#398034':'#50ab48';
+          hr.sphere(x,y+0.12,cz+dz,0.16,type==='quiabo'?0.2:0.12,0.16,col,3,5,1,1);
+          if(type==='jambu') hr.sphere(x+0.04,y+0.22,cz+dz,0.045,0.045,0.045,'#f2ca2c',3,4);
+          if(type==='pimentao' && i%2===0) hr.sphere(x+0.06,y+0.22,cz+dz,0.05,0.06,0.05,'#e03a2b',3,4);
+        });
+      }
+    };
+    bed(-7.7,6.25,3.6,0.92,'jambu'); bed(-7.7,7.65,3.6,0.92,'couve'); bed(-7.7,9.05,3.6,0.92,'alface');
+    bed(-3.3,6.25,3.6,0.92,'quiabo'); bed(-3.3,7.65,3.6,0.92,'pimentao'); bed(-3.3,9.05,3.6,0.92,'tempero');
+    bed(-5.5,10.0,2.9,0.72,'tempero');
+    const ty=groundY(-5.5,10.0)+0.32;
+    for(let x=-6.6;x<=-4.4;x+=1.1){ hr.tube([x,ty,9.75],[x,ty+1.1,10],0.025,'#a88b5a',4); hr.tube([x,ty,10.25],[x,ty+1.1,10],0.025,'#a88b5a',4); hr.sphere(x,ty+0.62,10,0.24,0.3,0.18,'#3f8a36',3,4,1,1); }
+    const sy=groundY(-7.7,7.6)+1.9;
+    [[-9.55,5.75],[-5.85,5.75],[-9.55,9.6],[-5.85,9.6]].forEach(([x,z])=>hr.cyl(x,groundY(x,z),z,0.045,0.04,1.92,'#694e35',5));
+    hrs.quad2([-9.55,sy,9.6],[-5.85,sy,9.6],[-5.85,sy,5.75],[-9.55,sy,5.75],[0.08,0.09,0.1,0.38]);
+
+    // 9. POÇO, RESERVATÓRIO E APOIO (SO — cota mais alta)
+    const w1=getBatch(9,1), w2=getBatch(9,2), w3=getBatch(9,3), wgy=groundY(-8.8,11.5);
+    w1.groundQuad(-10,-5,10.5,12.5,0.02,'#a89f94');
+    w1.box(-8.85,wgy+0.08,11.5,1.65,0.16,1.65,'#bfc4c7');
+    w1.cyl(-8.85,wgy+0.16,11.5,0.52,0.52,0.56,'#9da3a8',10);
+    w1.cyl(-8.85,wgy+0.72,11.5,0.56,0.56,0.09,'#798187',10);
+    const tx=-7.25, tz=11.45, tty=groundY(tx,tz);
+    w2.shadowDisc(tx,tz,1.0,1.0,0.22);
+    [[-0.55,-0.55],[0.55,-0.55],[-0.55,0.55],[0.55,0.55]].forEach(([ox,oz])=>w2.box(tx+ox,tty+1.15,tz+oz,0.11,2.3,0.11,'#6b4c30'));
+    w2.box(tx,tty+2.32,tz,1.65,0.12,1.45,'#7d5a3b');
+    w2.cyl(tx-0.1,tty+2.38,tz,0.6,0.66,1.0,'#1f7bc9',10,1,3);
+    w2.cyl(tx-0.1,tty+3.38,tz,0.68,0.54,0.14,'#1a68ab',10,1,3);
+    w3.cyl(tx+0.56,tty+2.38,tz+0.1,0.42,0.46,0.82,'#298ee0',10,1,3);
+    const sx=-5.75, sz=11.45, ssy=groundY(sx,sz);
+    [[-0.68,-0.72],[0.68,-0.72],[-0.68,0.72],[0.68,0.72]].forEach(([ox,oz])=>w1.cyl(sx+ox,ssy,sz+oz,0.055,0.05,oz<0?1.95:1.7,'#694b30',5));
+    w1.slopedRoof(sx,ssy+1.68,sz,1.75,1.85,0.3,'#7d7368',0,0.18);
+    w1.cyl(sx-0.36,ssy,sz-0.3,0.22,0.22,0.7,'#1f7bc9',8,1,3);
+    w1.cyl(sx+0.2,ssy,sz-0.3,0.22,0.22,0.7,'#1863a3',8,1,3);
+    w3.box(sx,ssy+0.78,sz+0.36,1.25,0.07,0.5,'#d9dce0',1,3);
+
+    // 10. VIVEIRO DE MUDAS (Fase 1)
+    const md1=getBatch(10,1), mds=getBatch(10,1,true), mdy=groundY(-2,11.5);
+    md1.groundQuad(-4.5,0.5,10.5,12.5,0.018,'#968065');
+    [[-4.35,10.65],[-4.35,12.35],[0.35,10.65],[0.35,12.35]].forEach(([x,z])=>md1.cyl(x,groundY(x,z),z,0.048,0.045,1.85,'#6b4d32',5));
+    [11.0,11.95].forEach(bz=>{ md1.box(-2,mdy+0.75,bz,4.3,0.06,0.6,'#8a623c'); for(let t=0;t<6;t++){ md1.box(-3.7+t*0.68,mdy+0.81,bz,0.5,0.06,0.48,'#282b2e'); md1.sphere(-3.7+t*0.68,mdy+0.9,bz,0.21,0.08,0.19,t%2?'#59ad42':'#4a9938',3,4,1,1); }});
+    mds.quad2([-4.35,mdy+1.85,12.35],[0.35,mdy+1.85,12.35],[0.35,mdy+1.85,10.65],[-4.35,mdy+1.85,10.65],[0.09,0.1,0.11,0.44]);
+
+    // 11. CAMINHOS, PORTÃO E PERGOLADO
+    const cm=getBatch(11,1), cm3=getBatch(11,3);
+    cm.groundQuad(0.8,3.4,-2.5,12.5,0.012,'#c49b6c');
+    cm.groundQuad(-8.0,6.2,-2.85,-1.9,0.012,'#c49b6c');
+    cm.groundQuad(-8.2,3.4,4.45,5.55,0.012,'#c49b6c');
+    cm.groundQuad(3.4,10.0,7.5,9.5,0.012,'#c49b6c');
+    cm.groundQuad(5.0,6.0,-7.5,-2.5,0.012,'#c49b6c');
+    const gyE=groundY(2.25,12.5);
+    cm.box(0.85,gyE+0.78,12.5,0.16,1.56,0.16,'#694a2e'); cm.box(3.65,gyE+0.78,12.5,0.16,1.56,0.16,'#694a2e');
+    cm.box(1.55,gyE+0.65,12.3,1.25,1.05,0.07,'#9e6f40',1,0,0.25); cm.box(2.95,gyE+0.65,12.3,1.25,1.05,0.07,'#9e6f40',1,0,-0.25);
+    const pgY=groundY(2,3.85);
+    cm3.shadowDisc(2,3.85,1.65,1.85,0.2);
+    [[0.85,2.45],[3.15,2.45],[0.85,5.25],[3.15,5.25]].forEach(([x,z])=>cm3.box(x,groundY(x,z)+1.15,z,0.12,2.3,0.12,'#6e4e30'));
+    for(let i=0;i<6;i++) cm3.box(2,pgY+2.32,2.45+i*0.56,2.75,0.09,0.09,'#855c38');
+    cm3.sphere(2,pgY+2.48,3.85,1.45,0.28,1.52,'#418c38',3,6,1,1);
+    [[-0.6,-0.5],[0.5,0.3],[-0.2,0.7],[0.6,-0.4]].forEach(([ox,oz])=>cm3.sphere(2+ox,pgY+2.22,3.85+oz,0.09,0.1,0.09,'#f0c424',3,4));
+    cm3.box(2,pgY+0.44,3.85,1.5,0.08,0.44,'#8c6139');
+
+    // Rede hidráulica (overlay)
+    const wo=getBatch(0,1,false,true);
+    const pipe=(x0,z0,x1,z1,col,yO=0.28,r=0.065)=>wo.tube([x0,groundY(x0,z0)+yO,z0],[x1,groundY(x1,z1)+yO,z1],r,col,5,1,3);
+    pipe(-7.25,11.45,-7.25,8.2,'#0ea5e9'); pipe(-7.25,8.2,-3.5,8.2,'#0ea5e9');
+    pipe(-7.25,11.45,-2.0,11.45,'#0ea5e9'); pipe(-2.0,11.45,7.8,10.5,'#0ea5e9');
+    pipe(2.2,10.9,2.2,-2.4,'#0ea5e9'); pipe(2.2,2.0,5.5,2.0,'#0ea5e9'); pipe(2.2,-2.4,7.5,-10.0,'#0ea5e9');
+    pipe(5.2,-10.0,3.8,-8.5,'#10b981',0.16,0.09); pipe(3.8,-8.5,-3.5,-7.2,'#10b981',0.16,0.075);
+  }
+  buildScene();
+
+  // Animated entities
+  const chickens = Array.from({length:10}, (_,i)=>({
+    x:4.3+rand()*4.8, z:1.8+rand()*5.0, tx:4.5+rand()*4.6, tz:1.8+rand()*5.0,
+    yaw:rand()*6.28, speed:0.45+rand()*0.32, peck:rand()*6.28,
+    col: i%3===0?'#ebe3d5':(i%3===1?'#b06535':'#8f4824')
+  }));
+  const fish = Array.from({length:12}, (_,i)=>({
+    a:rand()*6.28, rx:0.6+rand()*1.1, rz:0.4+rand()*0.82, speed:(0.35+rand()*0.4)*(i%2?1:-1), d:0.08+rand()*0.1, sz:0.14+rand()*0.05
+  }));
+  const bees = Array.from({length:18}, (_,i)=>({
+    zB:-1.25+(i%6)*0.72, ph:rand()*6.28, sp:2.1+rand()*1.5, r:0.25+rand()*0.4, yB:1.1+rand()*0.4
+  }));
+  const rain = Array.from({length:200}, ()=>({ x:(rand()-0.5)*30, y:rand()*15, z:(rand()-0.5)*32, v:13+rand()*5 }));
+
+  // =========================================================================
+  // 5. ESTADO & CLIMA
+  // =========================================================================
+  const state = {
+    phase: 3, mood: 'morning', showWater: false, showLabels: true,
+    selectedSector: null, panelOpen: window.innerWidth >= 768, engine: 'canvas2d'
+  };
+  const MOODS = {
+    morning: { bg: '#b8dcf2', sunDir:[0.65,0.72,0.35], sunCol:[1.0,0.96,0.88], skyCol:[0.68,0.85,0.98], groundCol:[0.34,0.30,0.21], fogCol:[0.72,0.86,0.95], fogStart:30, fogEnd:78, wind:1.0 },
+    sunset:  { bg: '#d9ad8a', sunDir:[-0.82,0.38,0.32], sunCol:[1.0,0.72,0.44], skyCol:[0.62,0.52,0.60], groundCol:[0.35,0.24,0.16], fogCol:[0.85,0.68,0.54], fogStart:26, fogEnd:72, wind:1.15 },
+    rain:    { bg: '#7f94a1', sunDir:[0.25,0.88,0.25], sunCol:[0.62,0.68,0.72], skyCol:[0.48,0.56,0.62], groundCol:[0.24,0.26,0.22], fogCol:[0.50,0.58,0.63], fogStart:18, fogEnd:56, wind:2.2 }
+  };
+
+  let cam = { ...CAM_PRESETS.overview, target:[...CAM_PRESETS.overview.target] };
+  let camGoal = { ...CAM_PRESETS.overview, target:[...CAM_PRESETS.overview.target] };
+  let currentVP = mat4Id(), currentInvVP = mat4Id();
+  function getEye(c) { return [c.target[0]+Math.sin(c.yaw)*Math.cos(c.pitch)*c.dist, c.target[1]+Math.sin(c.pitch)*c.dist, c.target[2]+Math.cos(c.yaw)*Math.cos(c.pitch)*c.dist]; }
+  function flyTo(p) { camGoal = { target:[...p.target], yaw:p.yaw, pitch:p.pitch, dist:p.dist }; }
+
+  // =========================================================================
+  // 6. ENGINE 1: WEBGL 1.0 (COM AUTO-TESTE ANTI-TELA PRETA!)
+  // =========================================================================
+  const canvasGL = document.getElementById('canvasGL');
+  const canvas2D = document.getElementById('canvas2D');
+  const ctx2d = canvas2D.getContext('2d');
+  let gl = null, glProg = null, glLoc = null, lineProg = null, lLoc = null, dynBufs = null, lineBufs = null, webglReady = false, webglTested = false;
+
+  function initWebGL() {
+    try {
+      gl = canvasGL.getContext('webgl', { antialias:true, alpha:false, preserveDrawingBuffer:true })
+        || canvasGL.getContext('experimental-webgl', { antialias:true, preserveDrawingBuffer:true });
+      if (!gl) return false;
+      const VS = `
+        attribute vec3 aPos; attribute vec3 aNorm; attribute vec4 aCol; attribute float aMeta;
+        uniform mat4 uVP; uniform float uTime; uniform float uWind;
+        varying vec3 vWorld; varying vec3 vNorm; varying vec4 vCol; varying float vMeta;
+        void main() {
+          vec3 p = aPos;
+          if (aMeta > 0.5 && aMeta < 1.5) {
+            float ph = p.x*0.55 + p.z*0.45;
+            p.x += sin(uTime*1.45+ph)*0.045*uWind;
+            p.z += cos(uTime*1.15+ph*1.2)*0.035*uWind;
+          } else if (aMeta > 1.5 && aMeta < 2.5) {
+            p.y += sin(p.x*3.1+uTime*2.4)*0.015 + cos(p.z*2.7-uTime*1.9)*0.014;
+          }
+          vWorld=p; vNorm=aNorm; vCol=aCol; vMeta=aMeta;
+          gl_Position = uVP * vec4(p, 1.0);
+        }`;
+      const FS = `
+        precision mediump float;
+        varying vec3 vWorld; varying vec3 vNorm; varying vec4 vCol; varying float vMeta;
+        uniform vec3 uCamPos, uSunDir, uSunCol, uSkyCol, uGroundCol, uFogCol;
+        uniform float uFogStart, uFogEnd, uTime, uHighlight;
+        void main() {
+          vec3 N = normalize(vNorm);
+          float hemi = N.y*0.5 + 0.5;
+          vec3 amb = mix(uGroundCol, uSkyCol, hemi);
+          float diff = smoothstep(-0.08, 1.0, dot(N, normalize(uSunDir)));
+          vec3 lit = vCol.rgb * (amb*0.72 + uSunCol*(0.28 + 0.72*diff));
+          if (vMeta > 1.5) {
+            vec3 V = normalize(uCamPos - vWorld);
+            vec3 H = normalize(normalize(uSunDir) + V);
+            lit += uSunCol * pow(max(dot(N,H), 0.0), 40.0) * (vMeta < 2.5 ? 0.65 : 0.35);
+          }
+          lit += uHighlight * vec3(0.08, 0.16, 0.10);
+          float d = length(uCamPos - vWorld);
+          float f = clamp((d-uFogStart)/(uFogEnd-uFogStart), 0.0, 1.0);
+          gl_FragColor = vec4(mix(lit, uFogCol, f*0.85), vCol.a);
+        }`;
+      const sh = (t, src) => { const s=gl.createShader(t); gl.shaderSource(s,src); gl.compileShader(s); if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+      glProg = gl.createProgram(); gl.attachShader(glProg, sh(gl.VERTEX_SHADER,VS)); gl.attachShader(glProg, sh(gl.FRAGMENT_SHADER,FS)); gl.linkProgram(glProg);
+      if (!gl.getProgramParameter(glProg, gl.LINK_STATUS)) throw new Error('link fail');
+      glLoc = {
+        aPos:gl.getAttribLocation(glProg,'aPos'), aNorm:gl.getAttribLocation(glProg,'aNorm'),
+        aCol:gl.getAttribLocation(glProg,'aCol'), aMeta:gl.getAttribLocation(glProg,'aMeta'),
+        uVP:gl.getUniformLocation(glProg,'uVP'), uTime:gl.getUniformLocation(glProg,'uTime'), uWind:gl.getUniformLocation(glProg,'uWind'),
+        uCamPos:gl.getUniformLocation(glProg,'uCamPos'), uSunDir:gl.getUniformLocation(glProg,'uSunDir'), uSunCol:gl.getUniformLocation(glProg,'uSunCol'),
+        uSkyCol:gl.getUniformLocation(glProg,'uSkyCol'), uGroundCol:gl.getUniformLocation(glProg,'uGroundCol'),
+        uFogCol:gl.getUniformLocation(glProg,'uFogCol'), uFogStart:gl.getUniformLocation(glProg,'uFogStart'), uFogEnd:gl.getUniformLocation(glProg,'uFogEnd'),
+        uHighlight:gl.getUniformLocation(glProg,'uHighlight')
+      };
+      const LVS = `attribute vec3 aPos; attribute vec4 aCol; uniform mat4 uVP; varying vec4 vCol; void main(){vCol=aCol;gl_Position=uVP*vec4(aPos,1.0);}`;
+      const LFS = `precision mediump float; varying vec4 vCol; void main(){gl_FragColor=vCol;}`;
+      lineProg = gl.createProgram(); gl.attachShader(lineProg, sh(gl.VERTEX_SHADER,LVS)); gl.attachShader(lineProg, sh(gl.FRAGMENT_SHADER,LFS)); gl.linkProgram(lineProg);
+      lLoc = { aPos:gl.getAttribLocation(lineProg,'aPos'), aCol:gl.getAttribLocation(lineProg,'aCol'), uVP:gl.getUniformLocation(lineProg,'uVP') };
+
+      const mk = (arr) => { const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(arr),gl.STATIC_DRAW); return b; };
+      batches.forEach(b => {
+        if (!b.mb.pos.length) return;
+        b.gpu = { pos:mk(b.mb.pos), norm:mk(b.mb.norm), col:mk(b.mb.col), meta:mk(b.mb.meta), count:b.mb.pos.length/3 };
+      });
+      dynBufs = { pos:gl.createBuffer(), norm:gl.createBuffer(), col:gl.createBuffer(), meta:gl.createBuffer() };
+      lineBufs = { pos:gl.createBuffer(), col:gl.createBuffer() };
+      canvasGL.addEventListener('webglcontextlost', (e) => { e.preventDefault(); switchEngine('canvas2d'); });
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  webglReady = initWebGL();
+  function switchEngine(eng) {
+    if (eng === 'webgl' && !webglReady) eng = 'canvas2d';
+    state.engine = eng;
+    canvasGL.style.display = eng === 'webgl' ? 'block' : 'none';
+    canvas2D.style.display = eng === 'canvas2d' ? 'block' : 'none';
+    document.getElementById('toggleEngine').textContent = eng === 'webgl' ? 'Motor: WebGL' : 'Motor: Canvas 3D';
+  }
+  switchEngine(webglReady ? 'webgl' : 'canvas2d');
+
+  // Dynamic animals builder (shared by WebGL and Canvas 2D!)
+  function buildDynamicMesh(t, dt) {
+    const mb = new MeshBuilder();
+    chickens.forEach(ch => {
+      const dx=ch.tx-ch.x, dz=ch.tz-ch.z, d=Math.hypot(dx,dz);
+      if (d < 0.15) { ch.tx=4.1+rand()*5.2; ch.tz=1.7+rand()*5.1; }
+      else { ch.x+=(dx/d)*ch.speed*dt; ch.z+=(dz/d)*ch.speed*dt; ch.yaw=Math.atan2(dx,dz); }
+      const gy=groundY(ch.x,ch.z), bob=Math.max(0,Math.sin(t*7+ch.peck))*0.03;
+      mb.shadowDisc(ch.x, ch.z, 0.16, 0.16, 0.22);
+      mb.sphere(ch.x, gy+0.17+bob, ch.z, 0.13, 0.11, 0.16, ch.col, 3, 4);
+      const hx=ch.x+Math.sin(ch.yaw)*0.13, hz=ch.z+Math.cos(ch.yaw)*0.13;
+      mb.sphere(hx, gy+0.28+bob, hz, 0.06, 0.06, 0.06, ch.col, 3, 4);
+      mb.sphere(hx, gy+0.35+bob, hz, 0.025, 0.03, 0.03, '#d93025', 2, 3);
+    });
+    if (state.phase >= 2) {
+      fish.forEach(f => {
+        f.a += f.speed*dt;
+        mb.sphere(pondC[0]+Math.cos(f.a)*f.rx, pondWaterY-f.d, pondC[1]+Math.sin(f.a)*f.rz, f.sz*0.65, f.sz*0.4, f.sz*1.35, '#293530', 3, 4, 0.92);
+      });
+      bees.forEach((b, i) => {
+        if (state.phase === 2 && i >= 9) return;
+        const bx=-8.65+Math.cos(t*b.sp+b.ph)*b.r*0.5, bz=b.zB+Math.sin(t*b.sp*0.9+b.ph)*b.r*0.5;
+        mb.sphere(bx, groundY(-8.7,b.zB)+b.yB+Math.sin(t*4+b.ph)*0.07, bz, 0.035, 0.028, 0.035, '#f2ca38', 2, 3);
+      });
+    }
+    return mb;
+  }
+
+  function renderWebGL(m, eye, dynMb, t, dt) {
+    gl.viewport(0, 0, canvasGL.width, canvasGL.height);
+    gl.clearColor(m.fogCol[0], m.fogCol[1], m.fogCol[2], 1);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(glProg);
+    [glLoc.aPos, glLoc.aNorm, glLoc.aCol, glLoc.aMeta].forEach(i => { if (i>=0) gl.enableVertexAttribArray(i); });
+    gl.uniformMatrix4fv(glLoc.uVP, false, currentVP);
+    gl.uniform1f(glLoc.uTime, t); gl.uniform1f(glLoc.uWind, m.wind);
+    gl.uniform3fv(glLoc.uCamPos, eye); gl.uniform3fv(glLoc.uSunDir, m.sunDir); gl.uniform3fv(glLoc.uSunCol, m.sunCol);
+    gl.uniform3fv(glLoc.uSkyCol, m.skyCol); gl.uniform3fv(glLoc.uGroundCol, m.groundCol);
+    gl.uniform3fv(glLoc.uFogCol, m.fogCol); gl.uniform1f(glLoc.uFogStart, m.fogStart); gl.uniform1f(glLoc.uFogEnd, m.fogEnd);
+
+    const drawGpu = (gpu, hl) => {
+      if (!gpu) return;
+      gl.uniform1f(glLoc.uHighlight, hl);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gpu.pos); gl.vertexAttribPointer(glLoc.aPos, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gpu.norm); gl.vertexAttribPointer(glLoc.aNorm, 3, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gpu.col); gl.vertexAttribPointer(glLoc.aCol, 4, gl.FLOAT, false, 0, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, gpu.meta); gl.vertexAttribPointer(glLoc.aMeta, 1, gl.FLOAT, false, 0, 0);
+      gl.drawArrays(gl.TRIANGLES, 0, gpu.count);
+    };
+
+    gl.depthMask(true);
+    batches.forEach(b => { if (!b.transparent && (!b.waterOverlay || state.showWater) && b.phase <= state.phase) drawGpu(b.gpu, state.selectedSector===b.sectorId?1:0); });
+
+    if (dynMb.pos.length) {
+      gl.uniform1f(glLoc.uHighlight, 0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynBufs.pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynMb.pos), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(glLoc.aPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynBufs.norm); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynMb.norm), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(glLoc.aNorm,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynBufs.col); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynMb.col), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(glLoc.aCol,4,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, dynBufs.meta); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(dynMb.meta), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(glLoc.aMeta,1,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.TRIANGLES, 0, dynMb.pos.length/3);
+    }
+
+    gl.depthMask(false);
+    batches.forEach(b => { if (b.transparent && (!b.waterOverlay || state.showWater || b.sectorId===2) && b.phase <= state.phase) drawGpu(b.gpu, state.selectedSector===b.sectorId?0.5:0); });
+    gl.depthMask(true);
+
+    // Selection outline & rain
+    const lp=[], lc=[];
+    if (state.selectedSector) {
+      const s=SECTORS.find(x=>x.id===state.selectedSector), rgb=hexToRgb(s.color), pulse=0.72+0.28*Math.sin(t*4.2), b=s.bounds;
+      const pts=[[b.x0,groundY(b.x0,b.z1)+0.1,b.z1],[b.x1,groundY(b.x1,b.z1)+0.1,b.z1],[b.x1,groundY(b.x1,b.z0)+0.1,b.z0],[b.x0,groundY(b.x0,b.z0)+0.1,b.z0]];
+      for (let i=0;i<4;i++){ const a=pts[i], c=pts[(i+1)%4]; lp.push(a[0],a[1],a[2],c[0],c[1],c[2]); lc.push(rgb[0],rgb[1],rgb[2],pulse,rgb[0],rgb[1],rgb[2],pulse); }
+    }
+    if (state.mood==='rain') rain.forEach(r=>{ r.y-=r.v*dt; if(r.y<0) r.y=14+rand()*4; lp.push(r.x,r.y,r.z,r.x-0.14,r.y-0.65,r.z-0.08); lc.push(0.8,0.9,1,0.45,0.8,0.9,1,0.12); });
+    if (lp.length) {
+      gl.useProgram(lineProg);
+      gl.uniformMatrix4fv(lLoc.uVP, false, currentVP);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBufs.pos); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lp), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(lLoc.aPos,3,gl.FLOAT,false,0,0);
+      gl.bindBuffer(gl.ARRAY_BUFFER, lineBufs.col); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(lc), gl.DYNAMIC_DRAW); gl.vertexAttribPointer(lLoc.aCol,4,gl.FLOAT,false,0,0);
+      gl.drawArrays(gl.LINES, 0, lp.length/3);
+    }
+
+    // Auto-test first frame: if WebGL outputs pure black/transparent, switch cleanly to Canvas 2D 3D!
+    if (!webglTested && canvasGL.width > 10 && canvasGL.height > 10) {
+      webglTested = true;
+      try {
+        const px = new Uint8Array(4);
+        gl.readPixels(Math.floor(canvasGL.width/2), Math.floor(canvasGL.height/2), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        if (px[0] === 0 && px[1] === 0 && px[2] === 0) switchEngine('canvas2d');
+      } catch (e) { /* keep current */ }
+    }
+  }
+
+  // =========================================================================
+  // 7. ENGINE 2: CANVAS 2D 3D-PERSPECTIVO (ZERO CHANCE DE TELA PRETA!)
+  // =========================================================================
+  function renderCanvas2D(m, dynMb, t, dt) {
+    const w = canvas2D.width, h = canvas2D.height;
+    const grad = ctx2d.createLinearGradient(0, 0, 0, h);
+    grad.addColorStop(0, m.bg);
+    grad.addColorStop(1, state.mood==='sunset' ? '#d4b491' : (state.mood==='rain' ? '#607480' : '#96c2a8'));
+    ctx2d.fillStyle = grad;
+    ctx2d.fillRect(0, 0, w, h);
+
+    const sun = v3.norm(m.sunDir);
+    const drawList = [];
+
+    const pushBatch = (tris, sectorId) => {
+      const hl = state.selectedSector === sectorId ? 0.14 : 0;
+      for (let i = 0; i < tris.length; i++) {
+        const tr = tris[i];
+        const a = projectPt(tr.p0, currentVP, w, h);
+        const b = projectPt(tr.p1, currentVP, w, h);
+        const c = projectPt(tr.p2, currentVP, w, h);
+        if (!a || !b || !c) continue;
+        if ((a.x<-80&&b.x<-80&&c.x<-80)||(a.x>w+80&&b.x>w+80&&c.x>w+80)||(a.y<-80&&b.y<-80&&c.y<-80)||(a.y>h+80&&b.y>h+80&&c.y>h+80)) continue;
+        const depth = (a.z + b.z + c.z) * 0.3333;
+        const ndl = Math.max(0, v3.dot(tr.n, sun));
+        const hemi = tr.n[1]*0.5 + 0.5;
+        const light = 0.42 + hemi*0.26 + ndl*0.52;
+        const r = clamp(Math.round((tr.rgba[0]*light + hl)*255), 0, 255);
+        const g = clamp(Math.round((tr.rgba[1]*light + hl*1.2)*255), 0, 255);
+        const bl = clamp(Math.round((tr.rgba[2]*light + hl*0.7)*255), 0, 255);
+        drawList.push({ a, b, c, depth, style: `rgba(${r},${g},${bl},${tr.rgba[3].toFixed(2)})` });
+      }
+    };
+
+    batches.forEach(b => {
+      if (b.phase > state.phase) return;
+      if (b.waterOverlay && !state.showWater && b.sectorId !== 2) return;
+      pushBatch(b.mb.tris, b.sectorId);
+    });
+    pushBatch(dynMb.tris, 0);
+
+    drawList.sort((u, v) => v.depth - u.depth);
+    for (let i = 0; i < drawList.length; i++) {
+      const d = drawList[i];
+      ctx2d.fillStyle = d.style;
+      ctx2d.beginPath();
+      ctx2d.moveTo(d.a.x, d.a.y);
+      ctx2d.lineTo(d.b.x, d.b.y);
+      ctx2d.lineTo(d.c.x, d.c.y);
+      ctx2d.closePath();
+      ctx2d.fill();
+    }
+
+    if (state.selectedSector) {
+      const s = SECTORS.find(x => x.id === state.selectedSector), b = s.bounds;
+      const pts = [
+        [b.x0, groundY(b.x0,b.z1)+0.1, b.z1], [b.x1, groundY(b.x1,b.z1)+0.1, b.z1],
+        [b.x1, groundY(b.x1,b.z0)+0.1, b.z0], [b.x0, groundY(b.x0,b.z0)+0.1, b.z0]
+      ].map(p => projectPt(p, currentVP, w, h));
+      if (pts.every(Boolean)) {
+        ctx2d.strokeStyle = s.color; ctx2d.lineWidth = 3;
+        ctx2d.beginPath();
+        pts.forEach((p, idx) => idx===0 ? ctx2d.moveTo(p.x,p.y) : ctx2d.lineTo(p.x,p.y));
+        ctx2d.closePath(); ctx2d.stroke();
+      }
+    }
+
+    if (state.mood === 'rain') {
+      ctx2d.strokeStyle = 'rgba(215,235,255,0.45)'; ctx2d.lineWidth = 1.4;
+      ctx2d.beginPath();
+      rain.forEach(r => {
+        r.y -= r.v * dt; if (r.y < 0) r.y = 14 + rand()*4;
+        const p1 = projectPt([r.x, r.y, r.z], currentVP, w, h);
+        const p2 = projectPt([r.x-0.14, r.y-0.65, r.z-0.08], currentVP, w, h);
+        if (p1 && p2) { ctx2d.moveTo(p1.x, p1.y); ctx2d.lineTo(p2.x, p2.y); }
+      });
+      ctx2d.stroke();
+    }
+  }
+
+  // =========================================================================
+  // 8. UI, RÓTULOS, INTERAÇÃO & LOOP
+  // =========================================================================
+  const viewport = document.getElementById('viewport');
+  const labelsLayer = document.getElementById('labelsLayer');
+  const infoPanel = document.getElementById('infoPanel');
+  const panelTitle = document.getElementById('panelTitle');
+  const panelBody = document.getElementById('panelBody');
+  const compassRose = document.getElementById('compassRose');
+  const phaseBadge = document.getElementById('phaseBadge');
+  const waterLegend = document.getElementById('waterLegend');
+
+  const labelEls = SECTORS.map(s => {
+    const el = document.createElement('button');
+    el.className = 'label-3d';
+    el.style.borderColor = s.color;
+    el.innerHTML = `<span class="label-dot" style="background:${s.color}"></span>${s.short} <span style="opacity:.75">${s.area}</span>`;
+    el.addEventListener('click', e => { e.stopPropagation(); selectSector(s.id, true); });
+    labelsLayer.appendChild(el);
+    return el;
+  });
+
+  function renderPanel() {
+    infoPanel.classList.toggle('closed', !state.panelOpen);
+    if (!state.selectedSector) {
+      panelTitle.textContent = 'Visão Geral — 500 m²';
+      panelBody.innerHTML = `
+        <div style="color:var(--muted-foreground,#9eb0a6)">Clique em qualquer setor do 3D (ou nos rótulos) para abrir dimensões, espécies, produção e alertas técnicos.</div>
+        <div class="stat-grid">
+          <div class="stat-card"><span>Terreno</span><b>20 × 25 m</b></div>
+          <div class="stat-card"><span>Família</span><b>4 pessoas</b></div>
+          <div class="stat-card"><span>Fase visível</span><b>Fase ${state.phase} de 3</b></div>
+          <div class="stat-card"><span>Criações</span><b>Aves·Peixe·Abelha</b></div>
+        </div>
+        <div style="font-weight:700">Setores do Quintal (11)</div>
+        <div class="sec-list">${SECTORS.map(s => `<button data-sec="${s.id}" class="sec-btn"><span><span class="label-dot" style="background:${s.color}"></span>${s.id}. ${s.short}</span><span style="color:var(--muted-foreground,#9eb0a6)">${s.area}</span></button>`).join('')}</div>
+        <div class="alert-box alert-amber"><b>Proteção Sanitária:</b> Poço na cota alta (SO) a &gt;14 m do galinheiro, &gt;16 m das codornas, &gt;21 m da composteira e &gt;23 m do viveiro. Zero porcos.</div>`;
+      panelBody.querySelectorAll('.sec-btn').forEach(b => b.addEventListener('click', () => selectSector(Number(b.dataset.sec), true)));
+      return;
+    }
+    const s = SECTORS.find(x => x.id === state.selectedSector);
+    panelTitle.textContent = `${s.id}. ${s.name}`;
+    panelBody.innerHTML = `
+      <button id="backOverview" class="back-link">← Voltar à lista de setores</button>
+      <div class="stat-grid">
+        <div class="stat-card"><span>Área</span><b>${s.area}</b></div>
+        <div class="stat-card"><span>Implantação</span><b>Fase ${s.phase}</b></div>
+      </div>
+      <div><b>Medidas:</b> <span style="color:var(--muted-foreground,#b8c7be)">${s.dims}</span></div>
+      <div>${s.summary}</div>
+      <div><b>Componentes / Espécies</b><ul class="clean">${s.items.map(i=>`<li>${i}</li>`).join('')}</ul></div>
+      <div class="alert-box alert-green"><b style="color:#34d399">Produção / Função</b><div>${s.production}</div></div>
+      <div class="alert-box alert-amber"><b style="color:#fbbf24">Atenção Técnica (Acará - PA)</b><div>${s.alert}</div></div>`;
+    document.getElementById('backOverview').addEventListener('click', () => { state.selectedSector = null; renderPanel(); });
+  }
+
+  function syncButtons() {
+    document.querySelectorAll('.phase-btn').forEach(b => b.classList.toggle('active-green', Number(b.dataset.phase) === state.phase));
+    document.querySelectorAll('.mood-btn').forEach(b => b.classList.toggle('active-blue', b.dataset.mood === state.mood));
+    document.getElementById('toggleWater').classList.toggle('on-blue', state.showWater);
+    waterLegend.classList.toggle('hidden', !state.showWater);
+    document.getElementById('toggleLabels').classList.toggle('on-green', state.showLabels);
+    labelsLayer.style.display = state.showLabels ? 'block' : 'none';
+    phaseBadge.textContent = `Fase ${state.phase}`;
+  }
+  function selectSector(id, doFly) {
+    state.selectedSector = id; state.panelOpen = true;
+    const s = SECTORS.find(x => x.id === id);
+    if (s && s.phase > state.phase) state.phase = s.phase;
+    if (doFly && s) flyTo(s.cam);
+    syncButtons(); renderPanel();
+  }
+
+  document.querySelectorAll('.phase-btn').forEach(b => b.addEventListener('click', () => { state.phase = Number(b.dataset.phase); syncButtons(); renderPanel(); }));
+  document.querySelectorAll('.mood-btn').forEach(b => b.addEventListener('click', () => { state.mood = b.dataset.mood; syncButtons(); }));
+  document.getElementById('toggleWater').addEventListener('click', () => { state.showWater = !state.showWater; syncButtons(); });
+  document.getElementById('toggleLabels').addEventListener('click', () => { state.showLabels = !state.showLabels; syncButtons(); });
+  document.getElementById('toggleEngine').addEventListener('click', () => { switchEngine(state.engine === 'webgl' ? 'canvas2d' : 'webgl'); });
+  document.getElementById('togglePanel').addEventListener('click', () => { state.panelOpen = !state.panelOpen; renderPanel(); });
+  document.getElementById('closePanel').addEventListener('click', () => { state.panelOpen = false; renderPanel(); });
+  document.querySelectorAll('.cam-btn').forEach(b => b.addEventListener('click', () => { if (CAM_PRESETS[b.dataset.cam]) flyTo(CAM_PRESETS[b.dataset.cam]); }));
+
+  // Input events (attached to viewport so works for BOTH canvases!)
+  let dragging=false, moved=false, panMode=false, lastX=0, lastY=0, pinchD=0;
+  function pickSector(cx, cy) {
+    const rect = viewport.getBoundingClientRect();
+    const nx = ((cx - rect.left)/rect.width)*2 - 1, ny = 1 - ((cy - rect.top)/rect.height)*2;
+    const mul = p => {
+      const x=currentInvVP[0]*p[0]+currentInvVP[4]*p[1]+currentInvVP[8]*p[2]+currentInvVP[12];
+      const y=currentInvVP[1]*p[0]+currentInvVP[5]*p[1]+currentInvVP[9]*p[2]+currentInvVP[13];
+      const z=currentInvVP[2]*p[0]+currentInvVP[6]*p[1]+currentInvVP[10]*p[2]+currentInvVP[14];
+      const w=currentInvVP[3]*p[0]+currentInvVP[7]*p[1]+currentInvVP[11]*p[2]+currentInvVP[15];
+      return [x/w, y/w, z/w];
+    };
+    const np=mul([nx,ny,-1]), fp=mul([nx,ny,1]), d=v3.sub(fp,np);
+    if (Math.abs(d[1]) < 0.0001) return;
+    const t = (0.3 - np[1]) / d[1]; if (t <= 0) return;
+    const hx = np[0] + d[0]*t, hz = np[2] + d[2]*t;
+    const hit = SECTORS.find(s => hx>=s.bounds.x0 && hx<=s.bounds.x1 && hz>=s.bounds.z0 && hz<=s.bounds.z1);
+    if (hit) selectSector(hit.id, false);
+  }
+  [canvasGL, canvas2D].forEach(cv => {
+    cv.addEventListener('contextmenu', e => e.preventDefault());
+    cv.addEventListener('pointerdown', e => { dragging=true; moved=false; panMode=e.button===2||e.shiftKey; lastX=e.clientX; lastY=e.clientY; cv.setPointerCapture(e.pointerId); });
+    cv.addEventListener('pointermove', e => {
+      if (!dragging) return;
+      const dx=e.clientX-lastX, dy=e.clientY-lastY; if (Math.hypot(dx,dy)>2) moved=true;
+      lastX=e.clientX; lastY=e.clientY;
+      if (panMode) {
+        const r=[Math.cos(camGoal.yaw),0,-Math.sin(camGoal.yaw)], f=[-Math.sin(camGoal.yaw),0,-Math.cos(camGoal.yaw)], k=camGoal.dist*0.0014;
+        camGoal.target[0] = clamp(camGoal.target[0]-r[0]*dx*k+f[0]*dy*k,-12,12);
+        camGoal.target[2] = clamp(camGoal.target[2]-r[2]*dx*k+f[2]*dy*k,-14,14);
+      } else {
+        camGoal.yaw -= dx*0.0068; camGoal.pitch = clamp(camGoal.pitch+dy*0.0058, 0.14, 1.52);
+      }
+    });
+    cv.addEventListener('pointerup', e => { dragging=false; if (!moved) pickSector(e.clientX, e.clientY); });
+    cv.addEventListener('wheel', e => { e.preventDefault(); camGoal.dist = clamp(camGoal.dist*(1+e.deltaY*0.001), 5.5, 48); }, { passive:false });
+    cv.addEventListener('touchstart', e => { if (e.touches.length===2){ dragging=false; pinchD=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); }}, { passive:true });
+    cv.addEventListener('touchmove', e => { if (e.touches.length===2){ const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX, e.touches[0].clientY-e.touches[1].clientY); if(pinchD>0) camGoal.dist=clamp(camGoal.dist*(pinchD/d),5.5,48); pinchD=d; }}, { passive:true });
+  });
+
+  function resize() {
+    const w = Math.max(1, viewport.clientWidth), h = Math.max(1, viewport.clientHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const rw = Math.round(w * dpr), rh = Math.round(h * dpr);
+    if (canvasGL.width !== rw || canvasGL.height !== rh) { canvasGL.width = rw; canvasGL.height = rh; }
+    if (canvas2D.width !== w || canvas2D.height !== h) { canvas2D.width = w; canvas2D.height = h; }
+    return { w, h };
+  }
+
+  let lastTime = performance.now();
+  function frame(now) {
+    try {
+      const dt = Math.min((now - lastTime) * 0.001, 0.05); lastTime = now;
+      const t = now * 0.001;
+      const { w, h } = resize();
+
+      const k = 1 - Math.exp(-dt * 8.5);
+      cam.yaw += (camGoal.yaw - cam.yaw)*k; cam.pitch += (camGoal.pitch - cam.pitch)*k; cam.dist += (camGoal.dist - cam.dist)*k;
+      for (let i=0;i<3;i++) cam.target[i] += (camGoal.target[i] - cam.target[i])*k;
+
+      const eye = getEye(cam);
+      currentVP = mat4Mul(mat4Persp(42*Math.PI/180, w/h, 0.4, 150), mat4LookAt(eye, cam.target, [0,1,0]));
+      currentInvVP = mat4Invert(currentVP);
+
+      const m = MOODS[state.mood];
+      const dynMb = buildDynamicMesh(t, dt);
+      if (state.engine === 'webgl' && webglReady) renderWebGL(m, eye, dynMb, t, dt);
+      else renderCanvas2D(m, dynMb, t, dt);
+
+      compassRose.style.transform = `rotate(${(cam.yaw*180/Math.PI).toFixed(1)}deg)`;
+      if (state.showLabels) {
+        SECTORS.forEach((s, idx) => {
+          const el = labelEls[idx];
+          if (s.phase > state.phase) { el.style.opacity='0'; el.style.pointerEvents='none'; return; }
+          const p = projectPt(s.labelPos, currentVP, w, h);
+          if (!p || p.x<-30 || p.x>w+30 || p.y<-20 || p.y>h+20) { el.style.opacity='0'; el.style.pointerEvents='none'; }
+          else { el.style.left=`${p.x.toFixed(1)}px`; el.style.top=`${p.y.toFixed(1)}px`; el.style.opacity='0.94'; el.style.pointerEvents='auto'; }
+        });
+      }
+    } catch (e) {
+      if (state.engine === 'webgl') switchEngine('canvas2d');
+      else showErr('Erro ao renderizar: ' + e.message);
+    }
+    requestAnimationFrame(frame);
+  }
+
+  syncButtons(); renderPanel();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
